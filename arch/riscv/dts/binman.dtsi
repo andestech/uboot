@@ -60,7 +60,7 @@
 					arch = "riscv";
 					compression = "none";
 					os = "tee";
-					load = <0xf1000000>;
+					load = /bits/ 64 <CONFIG_SPL_OPTEE_IMAGE_LOAD_ADDR>;
 					tee_blob: blob-ext {
 						filename = "tee.bin";
 					};
