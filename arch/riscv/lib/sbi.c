@@ -10,6 +10,8 @@
 #include <errno.h>
 #include <asm/encoding.h>
 #include <asm/sbi.h>
+#include <linux/compat.h>
+#include <malloc.h>
 
 struct sbiret sbi_ecall(int ext, int fid, unsigned long arg0,
 			unsigned long arg1, unsigned long arg2,
@@ -217,6 +219,133 @@ int sbi_dbcn_write_byte(unsigned char ch)
 	ret = sbi_ecall(SBI_EXT_DBCN,
 			SBI_EXT_DBCN_CONSOLE_WRITE_BYTE,
 			ch, 0, 0, 0, 0, 0);
+	return ret.error;
+}
+
+struct sbi_rpxy {
+	void *shmem;
+	bool active;
+};
+
+static struct sbi_rpxy sbi_rpxy_hart_data;
+
+int sbi_rpxy_setup_shmem()
+{
+        struct sbiret ret = { };
+        struct sbi_rpxy *rpxy = &sbi_rpxy_hart_data;
+        void *shmem = NULL;
+
+        if (rpxy->active) {
+                return SBI_ERR_FAILURE;
+        }
+
+        /* Allocate 4 KiB memory aligend with 4 KiB (required by SBI RPXY). */
+        shmem = memalign(PAGE_SIZE, PAGE_SIZE);
+        if (!shmem) {
+                printf("Allocate RPXY shared memory fail");
+                return -ENOMEM;
+        }
+        rpxy->shmem = shmem;
+
+        ret = sbi_ecall(SBI_EXT_RPXY, SBI_EXT_RPXY_SETUP_SHMEM,
+                        PAGE_SIZE, (unsigned long)rpxy->shmem, 0, 0, 0, 0);
+        if (ret.error) {
+                printf("Setup RPXY shared memory error %ld", ret.error);
+                return -ENOSYS;
+        }
+
+        rpxy->active = true;
+
+        printf("Setup RPXY shared memory OK, PA: 0x%p, VA: 0x%p\n",
+               rpxy->shmem, rpxy->shmem);
+
+        return ret.error;
+}
+
+int sbi_rpxy_srvgrp_probe(u32 transportid, u32 srvgrpid, unsigned long *val)
+{
+	struct sbiret ret;
+	struct sbi_rpxy *rpxy;
+
+	//if (!sbi_rpxy_available())
+	//	return -ENODEV;
+
+	rpxy = &sbi_rpxy_hart_data;
+
+	ret = sbi_ecall(SBI_EXT_RPXY, SBI_EXT_RPXY_PROBE,
+		  transportid, srvgrpid, 0, 0, 0, 0);
+	if (val)
+		*val = ret.value;
+
+	return ret.error;
+}
+
+int sbi_rpxy_send_normal_message(u32 transportid, u32 srvgrpid, u8 srvid,
+				 void *tx, unsigned long tx_msglen,
+				 void *rx, unsigned long *rx_msglen)
+{
+	struct sbiret ret;
+	struct sbi_rpxy *rpxy = &sbi_rpxy_hart_data;
+
+	//if (!sbi_rpxy_available() || !rpxy->active)
+	if (!rpxy->active)
+		return -ENODEV;
+
+	if (tx_msglen)
+		memcpy(rpxy->shmem, tx, tx_msglen);
+
+	/* Shared memory is copied with message data at 0x0 offset */
+	ret = sbi_ecall(SBI_EXT_RPXY, SBI_EXT_RPXY_SEND_NORMAL_MSG,
+			 transportid, srvgrpid, srvid, tx_msglen, 0, 0);
+
+	if (!ret.error && rx) {
+		memcpy(rx, rpxy->shmem, ret.value);
+		if (rx_msglen)
+			*rx_msglen = ret.value;
+	}
+
+	return ret.error;
+}
+
+int sbi_rpxy_send_posted_message(u32 transportid, u32 srvgrpid, u8 srvid,
+				 void *tx, unsigned long tx_msglen)
+{
+	struct sbiret ret;
+	struct sbi_rpxy *rpxy = &sbi_rpxy_hart_data;
+
+	//if (!sbi_rpxy_available() || !rpxy->active)
+	if (!rpxy->active)
+		return -ENODEV;
+
+	if (tx_msglen)
+		memcpy(rpxy->shmem, tx, tx_msglen);
+
+	/* Shared memory is copied with message data at 0x0 offset */
+	ret = sbi_ecall(SBI_EXT_RPXY, SBI_EXT_RPXY_SEND_POSTED_MSG,
+			 transportid, srvgrpid, srvid, tx_msglen, 0, 0);
+
+	return ret.error;
+}
+
+int sbi_rpxy_get_notifications(u32 transportid, u32 srvgrpid,
+			       void *rx, unsigned long *rx_msglen)
+{
+	struct sbiret ret;
+	struct sbi_rpxy *rpxy = &sbi_rpxy_hart_data;
+
+	//if (!sbi_rpxy_available() || !rpxy->active)
+	if (!rpxy->active)
+		return -ENODEV;
+
+	ret = sbi_ecall(SBI_EXT_RPXY, SBI_EXT_RPXY_GET_NOTIFICATIONS,
+			transportid, srvgrpid, 0, 0, 0, 0);
+
+	if (!ret.error && rx) {
+		memcpy(rx, rpxy->shmem, ret.value);
+		if (rx_msglen)
+			*rx_msglen = ret.value;
+	}
+
 	return ret.error;
 }
 
