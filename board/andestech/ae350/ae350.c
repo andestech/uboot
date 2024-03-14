@@ -5,6 +5,8 @@
  */
 
 #include <config.h>
+#include <common.h>
+#include <cpu.h>
 #include <cpu_func.h>
 #include <flash.h>
 #include <image.h>
@@ -20,9 +22,12 @@
 #include <faraday/ftsmc020.h>
 #include <fdtdec.h>
 #include <dm.h>
+#include <dm/uclass-internal.h>
 #include <spl.h>
 
 DECLARE_GLOBAL_DATA_PTR;
+
+#define IRQ_TARGET_NUM_REG(base)	((base) + 0x1100)
 
 /*
  * Miscellaneous platform dependent initializations
@@ -96,8 +101,43 @@ void *board_fdt_blob_setup(int *err)
 	return NULL;
 }
 
+int spl_board_init_f(void)
+{
+	u32 board_hart_count = 0, dts_hart_count = 0;
+	u32 num_irq_target = 0;
+	struct udevice *dev = 0;
+	int ret = 0;
+
+	// 31---------------16-15--------------------- 0
+	// |   target count   | interrupt source count |
+	//  -------------------------------------------
+
+	num_irq_target = readl(IRQ_TARGET_NUM_REG(gd->arch.plicsw));
+	board_hart_count = num_irq_target >> 16;
+
+	ret = uclass_find_first_device(UCLASS_CPU, &dev);
+	if (ret)
+		return ret;
+	if (!dev)
+		return -ENODEV;
+
+	ret = cpu_get_count(dev);
+	if (ret < 0)
+		return ret;
+
+	dts_hart_count = ret;
+
+	if (dts_hart_count > board_hart_count) {
+		printf("DTS hart count: %d > board hart count: %d\n",
+		       dts_hart_count, board_hart_count);
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
 #ifdef CONFIG_SPL_BOARD_INIT
-void spl_board_init()
+void spl_board_init(void)
 {
 	/* enable andes-l2 cache */
 	if (!CONFIG_IS_ENABLED(SYS_DCACHE_OFF))
