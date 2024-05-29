@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
- * Andestech ATCSPI200 SPI controller driver.
+ * Andes ATCSPI200 SPI controller driver
  *
- * Copyright 2017 Andes Technology, Inc.
+ * Copyright (C) 2024 Andes Technology Corporation
  * Author: Rick Chen (rick@andestech.com)
  */
 
+#include <linux/bug.h>
 #include <common.h>
 #include <clk.h>
 #include <log.h>
 #include <malloc.h>
 #include <spi.h>
+#include <spi-mem.h>
 #include <asm/global_data.h>
 #include <asm/io.h>
 #include <dm.h>
@@ -23,62 +25,72 @@ DECLARE_GLOBAL_DATA_PTR;
 #define SPI_TIMEOUT		0x100000
 #define SPI0_BUS		0
 #define SPI1_BUS		1
-#define SPI0_BASE		0xf0b00000
-#define SPI1_BASE		0xf0f00000
+#define SPI0_BASE		0xF0B00000
+#define SPI1_BASE		0xF0F00000
 #define NSPI_MAX_CS_NUM		1
 #define SPI_DEF_SRC_CLK		100000000
 #define SPI_DEF_MAX_CLK		40000000
+
+#define DATA_LENGTH(x)		((x - 1) << 8)
+#define ADDR_LENGTH(x)		((x - 1) << 16)
+
+#define TRAMODE_OFFSET		24
+#define TRAMODE_MASK		(0x0F << TRAMODE_OFFSET)
+#define TRAMODE_WR_SYNC		(0 << TRAMODE_OFFSET)
+#define TRAMODE_WO		(1 << TRAMODE_OFFSET)
+#define TRAMODE_RO		(2 << TRAMODE_OFFSET)
+#define TRAMODE_WR		(3 << TRAMODE_OFFSET)
+#define TRAMODE_RW		(4 << TRAMODE_OFFSET)
+#define TRAMODE_WDR		(5 << TRAMODE_OFFSET)
+#define TRAMODE_RDW		(6 << TRAMODE_OFFSET)
+#define TRAMODE_NONE		(7 << TRAMODE_OFFSET)
+#define TRAMODE_DW		(8 << TRAMODE_OFFSET)
+#define TRAMODE_DR		(9 << TRAMODE_OFFSET)
+#define WCNT_OFFSET		12
+#define WCNT_MASK		(0x01FF << WCNT_OFFSET)
+#define RCNT_OFFSET		0
+#define RCNT_MASK		(0x01FF << RCNT_OFFSET)
+
+#define TXFTH_OFFSET		16
+#define RXFTH_OFFSET		8
+#define TXDMAEN			(1 << 4)
+#define RXDMAEN			(1 << 3)
+#define TXFRST			(1 << 2)
+#define RXFRST			(1 << 1)
+#define SPIRST			(1 << 0)
+
+#define TXFFL			(1 << 23)
+#define TXEPTY			(1 << 22)
+#define TXFVE_MASK		(0x1F << 16)
+#define TXFVE_OFFSET		16
+#define RXFEM			(1 << 14)
+#define RXFVE_OFFSET		8
+#define RXFVE_MASK		(0x1F << RXFVE_OFFSET)
+#define SPIBSY			(1 << 0)
+
+#define SCLK_DIV_MASK		0xFF
+#define SCLK_DIV_BYPASS 	0xFF
+#define SCLK_DIV_MAX    	0xFE
 
 struct atcspi200_spi_regs {
 	u32	rev;
 	u32	reserve1[3];
 	u32	format;		/* 0x10 */
-#define DATA_LENGTH(x)	((x-1)<<8)
 	u32	pio;
 	u32	reserve2[2];
 	u32	tctrl;		/* 0x20 */
-#define TRAMODE_OFFSET	24
-#define TRAMODE_MASK	(0x0F<<TRAMODE_OFFSET)
-#define TRAMODE_WR_SYNC	(0<<TRAMODE_OFFSET)
-#define TRAMODE_WO	(1<<TRAMODE_OFFSET)
-#define TRAMODE_RO	(2<<TRAMODE_OFFSET)
-#define TRAMODE_WR	(3<<TRAMODE_OFFSET)
-#define TRAMODE_RW	(4<<TRAMODE_OFFSET)
-#define TRAMODE_WDR	(5<<TRAMODE_OFFSET)
-#define TRAMODE_RDW	(6<<TRAMODE_OFFSET)
-#define TRAMODE_NONE	(7<<TRAMODE_OFFSET)
-#define TRAMODE_DW	(8<<TRAMODE_OFFSET)
-#define TRAMODE_DR	(9<<TRAMODE_OFFSET)
-#define WCNT_OFFSET	12
-#define WCNT_MASK	(0x1FF<<WCNT_OFFSET)
-#define RCNT_OFFSET	0
-#define RCNT_MASK	(0x1FF<<RCNT_OFFSET)
 	u32	cmd;
 	u32	addr;
 	u32	data;
 	u32	ctrl;		/* 0x30 */
-#define TXFTH_OFFSET	16
-#define RXFTH_OFFSET	8
-#define TXDMAEN		(1<<4)
-#define RXDMAEN		(1<<3)
-#define TXFRST		(1<<2)
-#define RXFRST		(1<<1)
-#define SPIRST		(1<<0)
 	u32	status;
-#define TXFFL		(1<<23)
-#define TXEPTY		(1<<22)
-#define TXFVE_MASK	(0x1F<<16)
-#define RXFEM		(1<<14)
-#define RXFVE_OFFSET	(8)
-#define RXFVE_MASK	(0x1F<<RXFVE_OFFSET)
-#define SPIBSY		(1<<0)
 	u32	inten;
 	u32	intsta;
 	u32	timing;		/* 0x40 */
-#define SCLK_DIV_MASK	0xFF
-#define SCLK_DIV_BYPASS 0xFF
-#define SCLK_DIV_MAX    0xFE
 };
+
+
+bool pio_enable;
 
 struct nds_spi_slave {
 	volatile struct atcspi200_spi_regs *regs;
@@ -98,6 +110,23 @@ struct nds_spi_slave {
 	unsigned int    max_transfer_length;
 };
 
+/* Transfer Control */
+#define RDTRAN_CNT(x)		((x == 0) ? 0 : (x - 1) << 0)
+#define DUMMY_CNT(x)		((x == 0) ? 0 : (x - 1) << 9)
+#define WRTRAN_CNT(x)		((x == 0) ? 0 : (x - 1) << 12)
+#define TOKEN_VAL(x)		((x == 0) ? 0 : (1 << 11))
+#define TOKEN_EN(x)		((x == 0) ? 0 : (1 << 21))
+#define DUAL_QUAD(x)		((x == 0) ? 0 : (x << 22))
+#define TRANSMODE(x)		((x == 0) ? 0 : (x << 24))
+#define ADDR_FMT(x)		((x == 0) ? 0 : (1 << 28))
+#define ADDR_EN(x)		((x == 0) ? 0 : (1 << 29))
+#define CMD_EN(x)		((x == 0) ? 0 : (1 << 30))
+
+/* SPI Transfer Mode */
+#define REGULAR_MODE		0x01
+#define DUAL_MODE		0x02
+#define QUAD_MODE		0x04
+
 static int __atcspi200_spi_set_speed(struct nds_spi_slave *ns)
 {
 	ulong spi_sclk_f;
@@ -112,8 +141,8 @@ static int __atcspi200_spi_set_speed(struct nds_spi_slave *ns)
 		spi_sclk_f = ns->freq;
 
 	/*
-	 *	The SCLK_DIV value 0xff is a special value which indicates that the
-	 *	SCLK frequency should be the same as the spi_clock frequency.
+	 * The SCLK_DIV value 0xFF is special and indicates that the
+	 * SCLK frequency should be the same as the spi_clock frequency.
 	 */
 	if (spi_sclk_f >= ns->spi_clock_source_f) {
 		div = SCLK_DIV_BYPASS;
@@ -140,7 +169,7 @@ static int __atcspi200_spi_claim_bus(struct nds_spi_slave *ns)
 			return -EINVAL;
 
 	ns->cmd_len = 0;
-	format = ns->mode | DATA_LENGTH(8);
+	format = ns->mode | DATA_LENGTH(8) | ADDR_LENGTH(3);
 	ns->regs->format = format;
 	ret = __atcspi200_spi_set_speed(ns);
 
@@ -149,34 +178,36 @@ static int __atcspi200_spi_claim_bus(struct nds_spi_slave *ns)
 
 static int __atcspi200_spi_release_bus(struct nds_spi_slave *ns)
 {
-	/* do nothing */
 	return 0;
 }
 
 static int __atcspi200_spi_start(struct nds_spi_slave *ns)
 {
-	int i,olen=0;
-	int tc = ns->regs->tctrl;
+	int i;
+	int olen;
+	int tc;
 
-	tc &= ~(WCNT_MASK|RCNT_MASK|TRAMODE_MASK);
-	if ((ns->din)&&(ns->cmd_len))
+	tc = ns->regs->tctrl & ~(WCNT_MASK | RCNT_MASK | TRAMODE_MASK);
+	if ((ns->din) && (ns->cmd_len))
 		tc |= TRAMODE_WR;
 	else if (ns->din)
 		tc |= TRAMODE_RO;
 	else
 		tc |= TRAMODE_WO;
 
-	if(ns->dout)
+	if (ns->dout)
 		olen = ns->tran_len;
-	tc |= (ns->cmd_len+olen-1) << WCNT_OFFSET;
+	else
+		olen = 0;
+	tc |= (ns->cmd_len + olen - 1) << WCNT_OFFSET;
 
-	if(ns->din)
-		tc |= (ns->tran_len-1) << RCNT_OFFSET;
+	if (ns->din)
+		tc |= (ns->tran_len - 1) << RCNT_OFFSET;
 
 	ns->regs->tctrl = tc;
 	ns->regs->cmd = 1;
 
-	for (i=0;i<ns->cmd_len;i++)
+	for (i = 0; i < ns->cmd_len; i++)
 		ns->regs->data = ns->cmd_buf[i];
 
 	return 0;
@@ -184,7 +215,7 @@ static int __atcspi200_spi_start(struct nds_spi_slave *ns)
 
 static int __atcspi200_spi_stop(struct nds_spi_slave *ns)
 {
-	while ((ns->regs->status & SPIBSY)&&(ns->to--))
+	while ((ns->regs->status & SPIBSY) && (ns->to--))
 		if (!ns->to)
 			return -EINVAL;
 
@@ -203,108 +234,155 @@ static int __nspi_espi_rx(struct nds_spi_slave *ns, void *din, unsigned int byte
 }
 
 
-static int __atcspi200_spi_xfer(struct nds_spi_slave *ns,
-		unsigned int bitlen,  const void *data_out, void *data_in,
-		unsigned long flags)
+static int __atcspi200_spi_xfer(struct nds_spi_slave *ns, unsigned int bitlen,
+		const void *data_out, void *data_in, unsigned long flags)
 {
-		unsigned int event, rx_bytes;
-		const void *dout = NULL;
-		void *din = NULL;
-		int num_blks, num_chunks, max_tran_len, tran_len;
-		int num_bytes;
-		u8 *cmd_buf = ns->cmd_buf;
-		size_t cmd_len = ns->cmd_len;
-		unsigned long data_len = bitlen / 8;
-		int rf_cnt;
-		int ret = 0, timeout = 0;
+	unsigned int event, rx_bytes;
+	const void *dout = NULL;
+	void *din = NULL;
+	int num_blks, num_chunks, max_tran_len, tran_len;
+	int num_bytes;
+	u8 *cmd_buf = ns->cmd_buf;
+	size_t cmd_len = ns->cmd_len;
+	unsigned long data_len = bitlen / 8;
+	int rf_cnt;
+	int ret = 0, timeout = 0;
 
-		max_tran_len = ns->max_transfer_length;
-		switch (flags) {
-		case SPI_XFER_BEGIN:
-			cmd_len = ns->cmd_len = data_len;
-			memcpy(cmd_buf, data_out, cmd_len);
+	max_tran_len = ns->max_transfer_length;
+	switch (flags) {
+	case SPI_XFER_BEGIN:
+		cmd_len = ns->cmd_len = data_len;
+		memcpy(cmd_buf, data_out, cmd_len);
+		return 0;
+
+	case 0:
+	case SPI_XFER_END:
+		if (bitlen == 0) {
 			return 0;
-
-		case 0:
-		case SPI_XFER_END:
-			if (bitlen == 0) {
-				return 0;
-			}
-			ns->data_len = data_len;
-			ns->din = (u8 *)data_in;
-			ns->dout = (u8 *)data_out;
-			break;
-
-		case SPI_XFER_BEGIN | SPI_XFER_END:
-			ns->data_len = 0;
-			ns->din = 0;
-			ns->dout = 0;
-			cmd_len = ns->cmd_len = data_len;
-			memcpy(cmd_buf, data_out, cmd_len);
-			data_out = 0;
-			data_len = 0;
-			__atcspi200_spi_start(ns);
-			break;
 		}
-		if (data_out)
-			debug("spi_xfer: data_out %08X(%p) data_in %08X(%p) data_len %lu\n",
-			      *(uint *)data_out, data_out, *(uint *)data_in,
-			      data_in, data_len);
-		num_chunks = DIV_ROUND_UP(data_len, max_tran_len);
-		din = data_in;
-		dout = data_out;
-		while (num_chunks--) {
-			tran_len = min((size_t)data_len, (size_t)max_tran_len);
-			ns->tran_len = tran_len;
-			num_blks = DIV_ROUND_UP(tran_len , CHUNK_SIZE);
-			num_bytes = (tran_len) % CHUNK_SIZE;
-			timeout = SPI_TIMEOUT;
-			if(num_bytes == 0)
-				num_bytes = CHUNK_SIZE;
-			__atcspi200_spi_start(ns);
+		ns->data_len = data_len;
+		ns->din = (u8 *)data_in;
+		ns->dout = (u8 *)data_out;
+		break;
 
-			while (num_blks && (timeout--)) {
-				event = in_le32(&ns->regs->status);
-				if ((event & TXEPTY) && (data_out)) {
-					__nspi_espi_tx(ns, dout);
+	case SPI_XFER_BEGIN | SPI_XFER_END:
+		ns->data_len = 0;
+		ns->din = 0;
+		ns->dout = 0;
+		cmd_len = ns->cmd_len = data_len;
+		memcpy(cmd_buf, data_out, cmd_len);
+		data_out = 0;
+		data_len = 0;
+		__atcspi200_spi_start(ns);
+		break;
+	default:
+		BUG_ON(1);
+		break;
+	}
+	if (data_out)
+		debug("spi_xfer: data_out %08X(%p) data_in %08X(%p) data_len %lu\n",
+		      *(uint *)data_out, data_out, *(uint *)data_in,
+		      data_in, data_len);
+	num_chunks = DIV_ROUND_UP(data_len, max_tran_len);
+	din = data_in;
+	dout = data_out;
+	while (num_chunks--) {
+		tran_len = min((size_t)data_len, (size_t)max_tran_len);
+		ns->tran_len = tran_len;
+		num_blks = DIV_ROUND_UP(tran_len , CHUNK_SIZE);
+		num_bytes = (tran_len) % CHUNK_SIZE;
+		timeout = SPI_TIMEOUT;
+		if(num_bytes == 0)
+			num_bytes = CHUNK_SIZE;
+		__atcspi200_spi_start(ns);
+
+		while (num_blks && (timeout--)) {
+			event = in_le32(&ns->regs->status);
+			if ((event & TXEPTY) && (data_out)) {
+				__nspi_espi_tx(ns, dout);
+				num_blks -= CHUNK_SIZE;
+				dout += CHUNK_SIZE;
+			}
+
+			if ((event & RXFVE_MASK) && (data_in)) {
+				rf_cnt = ((event & RXFVE_MASK)>> RXFVE_OFFSET);
+				if (rf_cnt >= CHUNK_SIZE)
+					rx_bytes = CHUNK_SIZE;
+				else if (num_blks == 1 && rf_cnt == num_bytes)
+					rx_bytes = num_bytes;
+				else
+					continue;
+
+				if (__nspi_espi_rx(ns, din, rx_bytes) == rx_bytes) {
 					num_blks -= CHUNK_SIZE;
-					dout += CHUNK_SIZE;
-				}
-
-				if ((event & RXFVE_MASK) && (data_in)) {
-					rf_cnt = ((event & RXFVE_MASK)>> RXFVE_OFFSET);
-					if (rf_cnt >= CHUNK_SIZE)
-						rx_bytes = CHUNK_SIZE;
-					else if (num_blks == 1 && rf_cnt == num_bytes)
-						rx_bytes = num_bytes;
-					else
-						continue;
-
-					if (__nspi_espi_rx(ns, din, rx_bytes) == rx_bytes) {
-						num_blks -= CHUNK_SIZE;
-						din = (unsigned char *)din + rx_bytes;
-					}
-				}
-
-				if (!timeout) {
-					debug("spi_xfer: %s() timeout\n", __func__);
-					break;
+					din = (unsigned char *)din + rx_bytes;
 				}
 			}
 
-			data_len -= tran_len;
-			if(data_len)
-			{
-				ns->cmd_buf[1] += ((tran_len>>16)&0xff);
-				ns->cmd_buf[2] += ((tran_len>>8)&0xff);
-				ns->cmd_buf[3] += ((tran_len)&0xff);
-				ns->data_len = data_len;
+			if (!timeout) {
+				debug("spi_xfer: %s() timeout\n", __func__);
+				break;
 			}
-			ret = __atcspi200_spi_stop(ns);
+		}
+
+		data_len -= tran_len;
+		if (data_len) {
+			ns->cmd_buf[1] += (tran_len >> 16) & 0xFF;
+			ns->cmd_buf[2] += (tran_len >> 8) & 0xFF;
+			ns->cmd_buf[3] += (tran_len) & 0xFF;
+			ns->data_len = data_len;
 		}
 		ret = __atcspi200_spi_stop(ns);
+	}
+	ret = __atcspi200_spi_stop(ns);
 
-		return ret;
+	return ret;
+}
+
+static void pio_transfer_data(struct nds_spi_slave *ns,
+			      u8 *data_in, u8 *data_out, int num_blks)
+{
+	u8 *dout = data_out;
+	u8 *din = data_in;
+	unsigned int event, transfer_bytes;
+	int timeout, rf_cnt, tf_cnt, i;
+
+	timeout = SPI_TIMEOUT;
+	while (num_blks && (timeout--)) {
+		event = in_le32(&ns->regs->status);
+
+		if (!(event & TXFFL) && (data_out)) {
+			tf_cnt = ((TXFVE_MASK - (event & TXFVE_MASK)) >> TXFVE_OFFSET);
+			transfer_bytes = min3(tf_cnt, CHUNK_SIZE, num_blks);
+			for (i = 0; i < transfer_bytes; i++) {
+				__nspi_espi_tx(ns, dout);
+				dout += 1;
+			}
+			num_blks -= transfer_bytes;
+		}
+
+		if ((event & RXFVE_MASK) && (data_in)) {
+			rf_cnt = ((event & RXFVE_MASK) >> RXFVE_OFFSET);
+			transfer_bytes = min3(rf_cnt, CHUNK_SIZE, num_blks);
+			for (i = 0; i < transfer_bytes; i++) {
+				__nspi_espi_rx(ns, din, transfer_bytes);
+				din = (unsigned char *)din + 1;
+			}
+			num_blks -= transfer_bytes;
+		}
+
+		if (!timeout) {
+			debug("spi_xfer: %s() timeout\n", __func__);
+			break;
+		}
+	}
+}
+
+static void dma_transfer_data(struct nds_spi_slave *ns,
+			      u8 *data_in, u8 *data_out, int num_blks)
+{
+	/* Not implemented yet */
+	pr_err("DMA transfer mode is not supported.\n");
 }
 
 static int atcspi200_spi_set_speed(struct udevice *bus, uint max_hz)
@@ -331,11 +409,11 @@ static int atcspi200_spi_set_mode(struct udevice *bus, uint mode)
 
 static int atcspi200_spi_claim_bus(struct udevice *dev)
 {
-	struct dm_spi_slave_plat *slave_plat =
-		dev_get_parent_plat(dev);
+	struct dm_spi_slave_plat *slave_plat;
 	struct udevice *bus = dev->parent;
 	struct nds_spi_slave *ns = dev_get_priv(bus);
 
+	slave_plat = dev_get_parent_plat(dev);
 	if (slave_plat->cs >= ns->num_cs) {
 		dev_err(dev, "Invalid SPI chipselect\n");
 		return -EINVAL;
@@ -352,8 +430,8 @@ static int atcspi200_spi_release_bus(struct udevice *dev)
 }
 
 static int atcspi200_spi_xfer(struct udevice *dev, unsigned int bitlen,
-			    const void *dout, void *din,
-			    unsigned long flags)
+			      const void *dout, void *din,
+			      unsigned long flags)
 {
 	struct udevice *bus = dev->parent;
 	struct nds_spi_slave *ns = dev_get_priv(bus);
@@ -383,6 +461,103 @@ static int atcspi200_spi_get_clk(struct udevice *bus)
 	return 0;
 }
 
+static void atcspi200_set_transfer_ctl(struct nds_spi_slave *ns,
+				       const struct spi_mem_op *op)
+{
+	int tc = 0;
+
+	if (op->cmd.nbytes)
+		tc |= CMD_EN(op->cmd.nbytes);
+	if (op->addr.nbytes) {
+		tc |= ADDR_EN(op->addr.nbytes);
+		if (op->addr.buswidth > 1)
+			tc |= ADDR_FMT(1);
+	}
+	if (op->data.nbytes) {
+		switch (op->data.buswidth) {
+		case REGULAR_MODE:
+			tc |= DUAL_QUAD(0);
+			break;
+		case DUAL_MODE:
+			tc |= DUAL_QUAD(1);
+			break;
+		case QUAD_MODE:
+			tc |= DUAL_QUAD(2);
+			break;
+		default:
+			BUG_ON(1);
+			break;
+		}
+		if (op->data.dir == SPI_MEM_DATA_IN) {
+			if (op->dummy.nbytes) {
+				tc |= TRAMODE_DR;
+				if (tc & DUAL_QUAD(2)) {
+					tc |= DUMMY_CNT(2);
+					tc |= TOKEN_EN(1);
+				}
+			} else {
+				tc |= TRAMODE_RO;
+			}
+			tc |= RDTRAN_CNT(op->data.nbytes);
+		} else {
+			tc |= TRAMODE_WO;
+			tc |= WRTRAN_CNT(op->data.nbytes);
+		}
+	} else {
+		tc |= TRAMODE_NONE;
+	}
+	ns->regs->tctrl = tc;
+}
+
+static int atcspi200_spi_setting(struct nds_spi_slave *ns,
+				 const struct spi_mem_op *op)
+{
+	atcspi200_set_transfer_ctl(ns, op);
+	if (op->addr.nbytes)
+		ns->regs->addr = op->addr.val;
+	ns->regs->cmd = op->cmd.opcode;
+	pio_enable = 1;
+
+	return 0;
+}
+
+static int atcspi200_nor_adjust_op_size(struct spi_slave *slave,
+					struct spi_mem_op *op)
+{
+	unsigned int max_transfer_len = MAX_TRANSFER_LEN;
+
+	op->data.nbytes = min(op->data.nbytes, max_transfer_len);
+	return 0;
+}
+
+static int atcspi200_spi_mem_exec_op(struct spi_slave *slave,
+				     const struct spi_mem_op *op)
+{
+	struct udevice *bus;
+	struct nds_spi_slave *ns;
+	int ret;
+
+	bus = slave->dev->parent;
+	ns = dev_get_priv(bus);
+	if (op->data.nbytes) {
+		if (op->data.dir == SPI_MEM_DATA_IN) {
+			ns->din = op->data.buf.in;
+			ns->dout = 0;
+		} else {
+			ns->dout = (char *)op->data.buf.out;
+			ns->din = 0;
+		}
+	}
+	ret = atcspi200_spi_setting(ns, op);
+	if (pio_enable)
+		pio_transfer_data(ns, ns->din, ns->dout, op->data.nbytes);
+	else
+		dma_transfer_data(ns, ns->din, ns->dout, op->data.nbytes);
+	ret = __atcspi200_spi_stop(ns);
+
+	return ret;
+}
+
 static int atcspi200_spi_probe(struct udevice *bus)
 {
 	int ret = 0;
@@ -402,8 +577,8 @@ static int atcspi200_ofdata_to_platadata(struct udevice *bus)
 	int node = dev_of_offset(bus);
 
 	ns->regs = map_physmem(dev_read_addr(bus),
-				 sizeof(struct atcspi200_spi_regs),
-				 MAP_NOCACHE);
+			       sizeof(struct atcspi200_spi_regs),
+			       MAP_NOCACHE);
 	if (!ns->regs) {
 		dev_err(bus, "%s: could not map device address\n", __func__);
 		return -EINVAL;
@@ -413,12 +588,18 @@ static int atcspi200_ofdata_to_platadata(struct udevice *bus)
 	return 0;
 }
 
+static const struct spi_controller_mem_ops atcspi200_spi_mem_ops = {
+	.exec_op = atcspi200_spi_mem_exec_op,
+	.adjust_op_size = atcspi200_nor_adjust_op_size,
+};
+
 static const struct dm_spi_ops atcspi200_spi_ops = {
 	.claim_bus	= atcspi200_spi_claim_bus,
 	.release_bus	= atcspi200_spi_release_bus,
 	.xfer		= atcspi200_spi_xfer,
 	.set_speed	= atcspi200_spi_set_speed,
 	.set_mode	= atcspi200_spi_set_mode,
+	.mem_ops	= &atcspi200_spi_mem_ops,
 };
 
 static const struct udevice_id atcspi200_spi_ids[] = {
@@ -427,11 +608,11 @@ static const struct udevice_id atcspi200_spi_ids[] = {
 };
 
 U_BOOT_DRIVER(atcspi200_spi) = {
-	.name = "atcspi200_spi",
-	.id = UCLASS_SPI,
-	.of_match = atcspi200_spi_ids,
-	.ops = &atcspi200_spi_ops,
-	.of_to_plat = atcspi200_ofdata_to_platadata,
+	.name		= "atcspi200_spi",
+	.id		= UCLASS_SPI,
+	.of_match	= atcspi200_spi_ids,
+	.ops		= &atcspi200_spi_ops,
+	.of_to_plat	= atcspi200_ofdata_to_platadata,
 	.priv_auto	= sizeof(struct nds_spi_slave),
-	.probe = atcspi200_spi_probe,
+	.probe		= atcspi200_spi_probe,
 };
