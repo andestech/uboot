@@ -81,18 +81,7 @@ struct andes_l2_plat {
 	u32		dram_ctl[2];
 };
 
-static int andes_l2_enable(struct udevice *dev)
-{
-	struct andes_l2_plat *plat = dev_get_plat(dev);
-	volatile struct l2cache *regs = plat->regs;
-
-	if (regs)
-		setbits_le32(&regs->control, L2_ENABLE);
-
-	return 0;
-}
-
-static int andes_l2_disable(struct udevice *dev)
+static int andes_l2_wbinval(struct udevice *dev)
 {
 	struct andes_l2_plat *plat = dev_get_plat(dev);
 	volatile struct l2cache *regs = plat->regs;
@@ -110,8 +99,33 @@ static int andes_l2_disable(struct udevice *dev)
 				hang();
 			}
 		}
-		clrbits_le32(&regs->control, L2_ENABLE);
 	}
+
+	return 0;
+}
+
+static int andes_l2_enable(struct udevice *dev)
+{
+	struct andes_l2_plat *plat = dev_get_plat(dev);
+	volatile struct l2cache *regs = plat->regs;
+
+	if (regs)
+		setbits_le32(&regs->control, L2_ENABLE);
+
+	return 0;
+}
+
+static int andes_l2_disable(struct udevice *dev)
+{
+	struct andes_l2_plat *plat = dev_get_plat(dev);
+	volatile struct l2cache *regs = plat->regs;
+	int ret = -ENXIO;
+
+	ret = andes_l2_wbinval(dev);
+	if (ret)
+		return ret;
+
+	clrbits_le32(&regs->control, L2_ENABLE);
 
 	return 0;
 }
@@ -193,6 +207,7 @@ static const struct udevice_id andes_l2_cache_ids[] = {
 static const struct cache_ops andes_l2_cache_ops = {
 	.enable		= andes_l2_enable,
 	.disable	= andes_l2_disable,
+	.wbinval	= andes_l2_wbinval,
 };
 
 U_BOOT_DRIVER(andes_l2_cache) = {

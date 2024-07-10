@@ -23,6 +23,12 @@ int cleanup_before_linux(void)
 
 	cache_flush();
 
+	dcache_enable();
+
+#ifdef CONFIG_SYS_NONCACHED_MEMORY
+	noncached_free();
+#endif
+
 	return 0;
 }
 

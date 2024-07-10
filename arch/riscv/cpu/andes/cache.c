@@ -6,6 +6,7 @@
 
 #include <asm/csr.h>
 #include <asm/asm.h>
+#include <asm/sbi.h>
 #include <cache.h>
 #include <cpu_func.h>
 #include <dm.h>
@@ -44,6 +45,10 @@ static void cache_ops(int (*ops)(struct udevice *dev))
 void flush_dcache_all(void)
 {
 	csr_write(CSR_UCCTLCOMMAND, CCTL_L1D_WBINVAL_ALL);
+
+#ifdef CONFIG_ANDES_L2_CACHE
+	cache_ops(cache_wbinval);
+#endif
 }
 
 void flush_dcache_range(unsigned long start, unsigned long end)
@@ -74,6 +79,8 @@ void dcache_enable(void)
 {
 #if CONFIG_IS_ENABLED(RISCV_MMODE)
 	asm volatile("csrsi %0, 0x2" :: "i"(CSR_MCACHE_CTL));
+#else
+	sbi_enable_dcache();
 #endif
 
 #ifdef CONFIG_ANDES_L2_CACHE

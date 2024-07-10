@@ -35,6 +35,7 @@ enum sbi_ext_id {
 	SBI_EXT_STA = 0x535441,
 	SBI_EXT_DBTR = 0x44425452,
 	SBI_EXT_SSE = 0x535345,
+	SBI_EXT_ANDES = 0x0900031E,
 };
 
 enum sbi_ext_base_fid {
@@ -100,6 +101,13 @@ enum sbi_ext_dbcn_fid {
 	SBI_EXT_DBCN_CONSOLE_WRITE = 0,
 	SBI_EXT_DBCN_CONSOLE_READ,
 	SBI_EXT_DBCN_CONSOLE_WRITE_BYTE,
+};
+
+enum sbi_ext_andes_fid {
+	SBI_EXT_ANDES_PMA_SET,
+	SBI_EXT_ANDES_PMA_FREE,
+	SBI_EXT_ANDES_PMA_PROBE,
+	SBI_EXT_ANDES_DCACHE_EN,
 };
 
 #ifdef CONFIG_SBI_V01
@@ -173,5 +181,13 @@ int sbi_get_marchid(long *marchid);
 int sbi_get_mimpid(long *mimpid);
 void sbi_srst_reset(unsigned long type, unsigned long reason);
 int sbi_dbcn_write_byte(unsigned char ch);
+
+/* Andes PMA SBI call */
+long sbi_pma_probe(void);
+void sbi_pma_set(phys_addr_t pa, unsigned long va, size_t size);
+void sbi_pma_free(unsigned long va);
+
+/* Andes enable cache SBI call */
+void sbi_enable_dcache(void);
 
 #endif

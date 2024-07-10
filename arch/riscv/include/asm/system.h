@@ -28,4 +28,15 @@ struct event;
 /* Hook to set up the CPU (called from SPL too) */
 int riscv_cpu_setup(void);
 
+#ifdef CONFIG_SYS_NONCACHED_MEMORY
+
+/* Size of an MMU section (Copied from arch/arm/include/asm/system.h) */
+#define MMU_SECTION_SIZE	(1 << 21)
+
+int noncached_init(void);
+phys_addr_t noncached_alloc(size_t size, size_t align);
+void noncached_free(void);
+
+#endif  /* CONFIG_SYS_NONCACHED_MEMORY */
+
 #endif	/* __ASM_RISCV_SYSTEM_H */

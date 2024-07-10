@@ -129,10 +129,14 @@ int smc_init(void)
 	return 0;
 }
 
-#ifdef CONFIG_BOARD_EARLY_INIT_F
-int board_early_init_f(void)
+#ifdef CONFIG_BOARD_EARLY_INIT_R
+int board_early_init_r(void)
 {
 	smc_init();
+
+	/* enable andes-l2 cache */
+	if (!CONFIG_IS_ENABLED(SYS_DCACHE_OFF))
+		enable_caches();
 
 	return 0;
 }
