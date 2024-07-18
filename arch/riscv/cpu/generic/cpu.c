@@ -5,6 +5,9 @@
 
 #include <irq_func.h>
 #include <asm/cache.h>
+#include <asm/smp.h>
+#include <log.h>
+#include <hang.h>
 
 /*
  * cleanup_before_linux() is called just before we call linux
@@ -19,4 +22,16 @@ int cleanup_before_linux(void)
 	cache_flush();
 
 	return 0;
+}
+
+void harts_early_init(void)
+{
+	/* Enable IPI in per-hart IMSIC */
+	if (CONFIG_IS_ENABLED(RISCV_IMSIC)) {
+		int ret = riscv_init_ipi();
+		if (ret) {
+			printf("Enable IMSIC IPI fail (error %d)\n", ret);
+			hang();
+		}
+	}
 }
