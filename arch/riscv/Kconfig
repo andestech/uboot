@@ -225,6 +225,24 @@ config RISCV_ISA_ZBB
 	  of bit-specific operations (count bit population, sign extending,
 	  bitrotation, etc) and enables optimized string routines.
 
+config SPL_RISCV_ISA_SMAIA
+	bool "Smaia extension support advanced interrupt architecture"
+	depends on SPL_RISCV_MMODE
+	default y
+	help
+	  The Smaia extension encompasses all added CSRs and all modifications
+	  to interrupt response behavior that the AIA specifies for a hart, over
+	  all privilege levels.
+
+config RISCV_ISA_SMAIA
+	bool "Smaia extension support advanced interrupt architecture"
+	depends on RISCV_MMODE
+	default y
+	help
+	  The Smaia extension encompasses all added CSRs and all modifications
+	  to interrupt response behavior that the AIA specifies for a hart, over
+	  all privilege levels.
+
 menu "Use assembly optimized implementation of string routines"
 
 config USE_ARCH_STRLEN
