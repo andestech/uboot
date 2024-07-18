@@ -12,7 +12,11 @@ obj-$(CONFIG_CMD_GO) += boot.o
 obj-y	+= cache.o
 obj-$(CONFIG_SIFIVE_CACHE) += sifive_cache.o
 ifeq ($(CONFIG_$(SPL_)RISCV_MMODE),y)
+ifeq ($(CONFIG_$(SPL_)RISCV_ISA_SMAIA),y)
+obj-$(CONFIG_$(SPL_)RISCV_IMSIC) += imsic_ipi.o
+else
 obj-$(CONFIG_$(SPL_)RISCV_ACLINT) += aclint_ipi.o
+endif
 obj-$(CONFIG_ANDES_PLICSW) += andes_plicsw.o
 else
 obj-$(CONFIG_SBI) += sbi.o

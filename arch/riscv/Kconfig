@@ -332,6 +332,24 @@ config DMA_ADDR_T_64BIT
 	bool
 	default y if 64BIT
 
+config RISCV_IMSIC
+	bool
+	depends on RISCV_MMODE && RISCV_ISA_SMAIA
+	select REGMAP
+	select SYSCON
+	help
+	  The RISC-V IMSIC block holds memory-mapped control and status
+	  registers associated with software and external interrupts.
+
+config SPL_RISCV_IMSIC
+	bool
+	depends on SPL_RISCV_MMODE && SPL_RISCV_ISA_SMAIA
+	select SPL_REGMAP
+	select SPL_SYSCON
+	help
+	  The RISC-V IMSIC block holds memory-mapped control and status
+	  registers associated with software and external interrupts.
+
 config RISCV_ACLINT
 	bool
 	depends on RISCV_MMODE
