@@ -79,7 +79,11 @@ _start:
 
 	/* set xSIE bit to receive IPIs */
 #if CONFIG_IS_ENABLED(RISCV_MMODE)
+#if CONFIG_IS_ENABLED(RISCV_IMSIC)
+	li	t0, MIE_MEIE
+#else
 	li	t0, MIE_MSIE
+#endif
 #else
 	li	t0, SIE_SSIE
 #endif
@@ -452,7 +456,12 @@ secondary_hart_loop:
 #if CONFIG_IS_ENABLED(SMP)
 	csrr	t0, MODE_PREFIX(ip)
 #if CONFIG_IS_ENABLED(RISCV_MMODE)
+#if CONFIG_IS_ENABLED(RISCV_IMSIC)
+	srli	t0, t0, IRQ_M_EXT
+	andi	t0, t0, 1
+#else
 	andi	t0, t0, MIE_MSIE
+#endif
 #else
 	andi	t0, t0, SIE_SSIE
 #endif
