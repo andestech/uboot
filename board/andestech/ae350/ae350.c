@@ -25,6 +25,10 @@
 #include <dm/uclass-internal.h>
 #include <spl.h>
 
+#ifdef ANDES_SWDTB_MERGER
+#include "../common/swdtb_merger/swdtb_merger.h"
+#endif
+
 DECLARE_GLOBAL_DATA_PTR;
 
 #define IRQ_TARGET_NUM_REG(base)	((base) + 0x1100)
@@ -84,10 +88,8 @@ ulong board_flash_get_legacy(ulong base, int banknum, flash_info_t *info)
 }
 
 #define ANDES_HW_DTB_ADDRESS	0xF2000000
-void *board_fdt_blob_setup(int *err)
+void *ae350_find_fdt_blob(void)
 {
-	*err = 0;
-
 	if (IS_ENABLED(CONFIG_OF_SEPARATE) || IS_ENABLED(CONFIG_OF_BOARD)) {
 		if (fdt_magic((uintptr_t)gd->arch.firmware_fdt_addr) == FDT_MAGIC)
 			return (void *)(ulong)gd->arch.firmware_fdt_addr;
@@ -95,10 +97,27 @@ void *board_fdt_blob_setup(int *err)
 
 	if (fdt_magic(CONFIG_SYS_FDT_BASE) == FDT_MAGIC)
 		return (void *)CONFIG_SYS_FDT_BASE;
-	return (void *)ANDES_HW_DTB_ADDRESS;
 
-	*err = -EINVAL;
+	if (fdt_magic(ANDES_HW_DTB_ADDRESS) == FDT_MAGIC)
+		return (void *)ANDES_HW_DTB_ADDRESS;
+
 	return NULL;
+}
+
+void *board_fdt_blob_setup(int *err)
+{
+	void *fdt_blob = ae350_find_fdt_blob();
+
+	if (!fdt_blob) {
+		*err = -EINVAL;
+	} else {
+		*err = 0;
+#ifdef ANDES_SWDTB_MERGER
+		swdtb_merger_hook_fdtblob(&fdt_blob);
+#endif
+	}
+
+	return fdt_blob;
 }
 
 int spl_board_init_f(void)
@@ -107,6 +126,12 @@ int spl_board_init_f(void)
 	u32 num_irq_target = 0;
 	struct udevice *dev = 0;
 	int ret = 0;
+
+#ifdef ANDES_SWDTB_MERGER
+	ret = swdtb_merger_show_console_record();
+	if (ret < 0)
+		return ret;
+#endif
 
 	// 31---------------16-15--------------------- 0
 	// |   target count   | interrupt source count |

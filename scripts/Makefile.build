@@ -61,6 +61,11 @@ asflags-y  += $(PLATFORM_CPPFLAGS)
 ccflags-y  += $(PLATFORM_CPPFLAGS)
 cppflags-y += $(PLATFORM_CPPFLAGS)
 
+ifeq ("1", "$(SWDTB)")
+asflags-y  += -DANDES_SWDTB_MERGER
+ccflags-y  += -DANDES_SWDTB_MERGER
+cppflags-y += -DANDES_SWDTB_MERGER
+endif
 include scripts/Makefile.lib
 
 # Do not include host rules unless needed
