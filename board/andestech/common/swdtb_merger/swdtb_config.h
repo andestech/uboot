@@ -27,4 +27,19 @@
 #define dtb_debug(fmt, args...)
 #endif
 
+#if ANDES_SWDTB_MERGER_CHECK
+#define dtb_info(fmt, args...) do {     \
+	printf(fmt, ##args);            \
+} while (0)
+#else
+#define dtb_info(fmt, args...)
+#endif
+
+#define dtb_error(fmt, args...) do {                      \
+	printf("********** Warning! **********\n");       \
+	printf("%s(): ", __func__);                       \
+	printf(fmt, ##args);                              \
+	printf("******************************\n");       \
+} while (0)
+
 #endif

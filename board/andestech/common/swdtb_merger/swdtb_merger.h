@@ -8,6 +8,8 @@
 #define __SWDTB_MERGER_H_
 #include <mapmem.h>
 #include "swdtb_config.h"
+#include "swdtb_tool.h"
+#include "swdtb_merger_fixup.h"
 
 #if CONFIG_VAL(PAYLOAD_ARGS_ADDR)
 #define SWDTB_FDTBLOB	(CONFIG_SPL_PAYLOAD_ARGS_ADDR)
