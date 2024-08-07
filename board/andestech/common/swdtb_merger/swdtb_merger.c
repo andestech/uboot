@@ -31,6 +31,8 @@ struct swdtb_table dtb_merge_table[] = {
 	 "using generic sdc",		using_generic_sdc},
 	{SWDTB_ENABLE,	1,
 	 "change ax25 to ae350",	ae350_fixup},
+	{SWDTB_ENABLE,	COUNT_INFINITE,
+	 "isa string for Linux 6.6",	riscv_isa_fixup},
 };
 
 static void process_string_data(void *blob, int node, char *name, char *value)
