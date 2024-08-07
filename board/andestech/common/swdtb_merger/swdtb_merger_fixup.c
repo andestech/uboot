@@ -470,3 +470,63 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 
 	return !(RETURN_DONE);
 }
+
+/**
+ * The spi_quad_read_fixup() enables quad mode for SPI flash by inserting
+ * "spi-rx-bus-width" and "spi-tx-bus-width" into SPI flash subnode
+ * example:
+ * spi-rx-bus-width = <0x04>;
+ * spi-tx-bus-width = <0x04>;
+ *
+ * @return 0 if ok, or FDT_ERR... if not.
+ */
+int spi_quad_read_fixup(void *fdt, int node, char *name, char *value)
+{
+	const char *target_node = "flash";
+	const char *tx_name = "spi-tx-bus-width";
+	const char *rx_name = "spi-rx-bus-width";
+	const char *full_name;
+	const u32 tx_value = 4;
+	const u32 rx_value = 4;
+	int tx_ret;
+	int rx_ret;
+
+	full_name = fdt_get_name(fdt, node, NULL);
+
+	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+		const u32 *value;
+
+		value = fdt_getprop(fdt, node, tx_name, NULL);
+		if (!value) {
+			show_rawdtb(tx_name, target_node);
+
+			tx_ret = fdt_appendprop_cell(fdt, node,
+						     tx_name, tx_value);
+			if (tx_ret) {
+				dtb_error("Error on %s fdt_appendprop_cell: %s\n",
+					  tx_name, fdt_strerror(tx_ret));
+			}
+
+			show_result(fdt, node, tx_name, RESULT_NUMERAL);
+		}
+
+		value = fdt_getprop(fdt, node, rx_name, NULL);
+		if (!value) {
+			show_rawdtb(rx_name, target_node);
+
+			rx_ret = fdt_appendprop_cell(fdt, node,
+						     rx_name, rx_value);
+			if (rx_ret) {
+				dtb_error("Error on %s fdt_appendprop_cell: %s\n",
+					  rx_name, fdt_strerror(rx_ret));
+			}
+
+			show_result(fdt, node, rx_name, RESULT_NUMERAL);
+		}
+
+		if (!tx_ret && !rx_ret)
+			return RETURN_DONE;
+	}
+
+	return !(RETURN_DONE);
+}

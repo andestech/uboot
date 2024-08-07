@@ -37,6 +37,8 @@ struct swdtb_table dtb_merge_table[] = {
 	 "set l2c cache line",		l2c_cache_line_fixup},
 	{SWDTB_ENABLE,	1,
 	 "l2c interrupt pin",		l2c_interrupt_fixup},
+	{SWDTB_ENABLE,	1,
+	 "spi quad mode",		spi_quad_read_fixup},
 };
 
 static void process_string_data(void *blob, int node, char *name, char *value)
