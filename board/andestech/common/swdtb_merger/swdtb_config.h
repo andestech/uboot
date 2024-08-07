@@ -8,6 +8,8 @@
 #define __SWDTB_CONFIG_H_
 
 #define ANDES_SWDTB_MERGER_CHECK	1
+/* Due to the HPM event data to large, default skip printf message */
+#define ANDES_SWDTB_MERGER_CHECK_HPM	0
 
 /* Max string line per bytes for console record */
 #define MAX_STRING_BYTE			256

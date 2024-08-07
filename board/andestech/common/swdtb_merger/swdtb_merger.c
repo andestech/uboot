@@ -49,6 +49,8 @@ struct swdtb_table dtb_merge_table[] = {
 	 "dma type to snd",		dma_type_to_snd_fixup},
 	{SWDTB_ENABLE,	1,
 	 "dma type to lcd",		dma_type_to_lcd_fixup},
+	{SWDTB_ENABLE,	1,
+	 "add hpm event",		andespmu_event_fixup},
 };
 
 /*

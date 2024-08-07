@@ -13,6 +13,7 @@
 #include <string.h>
 #include "swdtb_tool.h"
 #include "swdtb_config.h"
+#include "andes_hpm.h"
 
 /* For the uncountable */
 #define COUNT_INFINITE	(0xFFFFFFFF)
@@ -50,4 +51,6 @@ int dma_type_to_lcd_fixup(void *fdt, int node, char *name, char *value);
 
 int insert_inject_node(void *fdt, int node, char *name, char *value);
 int dma_global_pool_fixup(void *fdt, int node, char *name, char *value);
+
+int andespmu_event_fixup(void *fdt, int node, char *name, char *value);
 #endif
