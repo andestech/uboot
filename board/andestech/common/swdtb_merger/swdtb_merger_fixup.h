@@ -48,4 +48,6 @@ int dma_type_to_mmc_fixup(void *fdt, int node, char *name, char *value);
 int dma_type_to_snd_fixup(void *fdt, int node, char *name, char *value);
 int dma_type_to_lcd_fixup(void *fdt, int node, char *name, char *value);
 
+int insert_inject_node(void *fdt, int node, char *name, char *value);
+int dma_global_pool_fixup(void *fdt, int node, char *name, char *value);
 #endif

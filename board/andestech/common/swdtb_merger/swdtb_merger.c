@@ -51,6 +51,17 @@ struct swdtb_table dtb_merge_table[] = {
 	 "dma type to lcd",		dma_type_to_lcd_fixup},
 };
 
+/*
+ * The table is for appending nodes only.
+ * If you want to disable a sub-feature, change SWDTB_ENABLE to SWDTB_DISABLE
+ */
+struct swdtb_table dtb_insert_table[] = {
+	{SWDTB_ENABLE,	1,
+	 "insert inject node",		insert_inject_node},
+	{SWDTB_ENABLE,	1,
+	 "insert global dma pool node",	dma_global_pool_fixup},
+};
+
 static void process_string_data(void *blob, int node, char *name, char *value)
 {
 	int element_cnt;
@@ -87,6 +98,24 @@ static void process_numeral_data(void *blob, int node, char *name, int len)
 	}
 #endif
 	/* Still no code here */
+}
+
+static void process_insert_node(void *fdt)
+{
+	int element_cnt;
+
+	/* Begin appending a new node.*/
+	element_cnt = sizeof(dtb_insert_table) / sizeof(struct swdtb_table);
+	for (int idx = 0 ; idx < element_cnt; idx++) {
+		if (dtb_insert_table[idx].enable &&
+		    dtb_insert_table[idx].count) {
+			/*
+			 * There is no need to decrease the count, as the
+			 * function is executed only once here.
+			 */
+			dtb_insert_table[idx].fixup(fdt, 0, NULL, NULL);
+		}
+	}
 }
 
 /**
@@ -167,6 +196,8 @@ static int swdtb_find_node(void *fdt)
 			}
 		}
 	}
+
+	process_insert_node(fdt);
 
 	return 0;
 }

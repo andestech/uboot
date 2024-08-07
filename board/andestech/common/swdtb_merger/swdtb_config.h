@@ -42,4 +42,11 @@
 	printf("******************************\n");       \
 } while (0)
 
+/* For adding a new node to the reserved memory */
+#define ANDES_INJECT_NODE_START		(0x100000)
+#define ANDES_INJECT_NODE_SIZE		(0x100000)
+
+#define ANDES_DMA_POOL_NODE_START	(0x3E800000)
+#define ANDES_DMA_POOL_NODE_SIZE	(0x200000)
+
 #endif

@@ -61,4 +61,7 @@ void show_rawdtb(const char *prop_name, const char *node_name);
 #define RESULT_NUMERAL	1
 void show_result(const void *fdt, int node, const char *prop_name, int type);
 
+int show_reserved_memory_node(const void *fdt, int node,
+			      const char *compatible);
+
 #endif
