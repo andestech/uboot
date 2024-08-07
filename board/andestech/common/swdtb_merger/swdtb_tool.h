@@ -32,6 +32,13 @@ typedef u32 cell_t;
 #define KCYN  "\x1B[36m"
 #define KWHT  "\x1B[37m"
 
+#define IRQ_TYPE_NONE		0
+#define IRQ_TYPE_EDGE_RISING	1
+#define IRQ_TYPE_EDGE_FALLING	2
+#define IRQ_TYPE_EDGE_BOTH	(IRQ_TYPE_EDGE_FALLING | IRQ_TYPE_EDGE_RISING)
+#define IRQ_TYPE_LEVEL_HIGH	4
+#define IRQ_TYPE_LEVEL_LOW	8
+
 bool fdt_data_is_one_string(const char *data, int len);
 
 int compatible_change(void *fdt, int node, char *name, char *value,

@@ -33,6 +33,10 @@ struct swdtb_table dtb_merge_table[] = {
 	 "change ax25 to ae350",	ae350_fixup},
 	{SWDTB_ENABLE,	COUNT_INFINITE,
 	 "isa string for Linux 6.6",	riscv_isa_fixup},
+	{SWDTB_ENABLE,	1,
+	 "set l2c cache line",		l2c_cache_line_fixup},
+	{SWDTB_ENABLE,	1,
+	 "l2c interrupt pin",		l2c_interrupt_fixup},
 };
 
 static void process_string_data(void *blob, int node, char *name, char *value)
