@@ -39,10 +39,21 @@ typedef u32 cell_t;
 #define IRQ_TYPE_LEVEL_HIGH	4
 #define IRQ_TYPE_LEVEL_LOW	8
 
+enum dma_type {
+	DMA_TYPE_INIT = 0,
+	DMA_TYPE_COHERENT = 1,
+	DMA_TYPE_NONCOHERENT = 2,
+};
+
+void swdtb_global_initial(void);
+
 bool fdt_data_is_one_string(const char *data, int len);
 
 int compatible_change(void *fdt, int node, char *name, char *value,
 		      char *old_str, char *new_str);
+
+int dma_type_to_node(void *fdt, int node, char *name, const char *target_node);
+
 void show_rawdtb(const char *prop_name, const char *node_name);
 
 #define RETURN_DONE	0

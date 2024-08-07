@@ -39,6 +39,16 @@ struct swdtb_table dtb_merge_table[] = {
 	 "l2c interrupt pin",		l2c_interrupt_fixup},
 	{SWDTB_ENABLE,	1,
 	 "spi quad mode",		spi_quad_read_fixup},
+	{SWDTB_ENABLE,	1,
+	 "dma type to dma",		dma_type_to_dma_fixup},
+	{SWDTB_ENABLE,	1,
+	 "dma type to mac",		dma_type_to_mac_fixup},
+	{SWDTB_ENABLE,	1,
+	 "dma type to mmc",		dma_type_to_mmc_fixup},
+	{SWDTB_ENABLE,	1,
+	 "dma type to snd",		dma_type_to_snd_fixup},
+	{SWDTB_ENABLE,	1,
+	 "dma type to lcd",		dma_type_to_lcd_fixup},
 };
 
 static void process_string_data(void *blob, int node, char *name, char *value)
@@ -180,6 +190,12 @@ void swdtb_merger(void *fdt_blob)
 
 	/* Increase fdt space */
 	fdt_increase_size(fdt_blob, 2048);
+
+	/*
+	 * The SWDTB merger entry is before spl_clear_bss.
+	 * All global variables must be initialized before use.
+	 */
+	swdtb_global_initial();
 
 	swdtb_find_node(fdt_blob);
 }

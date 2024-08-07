@@ -41,4 +41,11 @@ int l2c_cache_line_fixup(void *fdt, int node, char *name, char *value);
 int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value);
 
 int spi_quad_read_fixup(void *fdt, int node, char *name, char *value);
+
+int dma_type_to_dma_fixup(void *fdt, int node, char *name, char *value);
+int dma_type_to_mac_fixup(void *fdt, int node, char *name, char *value);
+int dma_type_to_mmc_fixup(void *fdt, int node, char *name, char *value);
+int dma_type_to_snd_fixup(void *fdt, int node, char *name, char *value);
+int dma_type_to_lcd_fixup(void *fdt, int node, char *name, char *value);
+
 #endif
