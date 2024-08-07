@@ -104,6 +104,13 @@ void *ae350_find_fdt_blob(void)
 	return NULL;
 }
 
+#ifdef ANDES_SWDTB_MERGER
+int is_builtin_dtb(void **fdt_blob)
+{
+	return (*fdt_blob == (void *)ANDES_HW_DTB_ADDRESS);
+}
+#endif
+
 void *board_fdt_blob_setup(int *err)
 {
 	void *fdt_blob = ae350_find_fdt_blob();
@@ -113,7 +120,7 @@ void *board_fdt_blob_setup(int *err)
 	} else {
 		*err = 0;
 #ifdef ANDES_SWDTB_MERGER
-		swdtb_merger_hook_fdtblob(&fdt_blob);
+		swdtb_merger_hook_fdtblob(&fdt_blob, is_builtin_dtb(&fdt_blob));
 #endif
 	}
 

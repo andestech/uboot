@@ -153,6 +153,14 @@ int riscv_isa_fixup(void *fdt, int node, char *name, char *value)
 			old_xv5_idx = 1;
 		}
 
+		if (global_dtb_type == DTB_TYPE_USER) {
+			if (!new_dsp_idx || old_xv5_idx) {
+				printf("Warning: The %s (%s) needs to be changed\n",
+				       prop_name, old_str);
+			}
+			return RETURN_DONE;
+		}
+
 		while (idx < strlen(old_str)) {
 			if (!strncmp(&old_str[idx], rv_str, strlen(rv_str))) {
 				strncat(new_str, rv_str, strlen(rv_str));
@@ -340,6 +348,12 @@ int l2c_cache_line_fixup(void *fdt, int node, char *name, char *value)
 
 		value = fdt_getprop(fdt, node, target_name, NULL);
 		if (!value) {
+			if (global_dtb_type == DTB_TYPE_USER) {
+				dtb_info("Warning: The %s node need (%s)\n",
+					 target_node, target_name);
+				return RETURN_DONE;
+			}
+
 			show_rawdtb(target_name, target_node);
 
 			fdt_refer_node = fdt_path_offset(fdt, refer_node);
@@ -403,6 +417,14 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 
 	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
 		const u32 *value;
+
+		if (global_dtb_type == DTB_TYPE_USER) {
+			/*
+			 * The L2C interrupts does not affect booting process,
+			 * just skip it when not in use with the built-in DTB.
+			 */
+			return RETURN_DONE;
+		}
 
 		value = fdt_getprop(fdt, node, target, NULL);
 		if (value) {
@@ -495,6 +517,14 @@ int spi_quad_read_fixup(void *fdt, int node, char *name, char *value)
 
 	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
 		const u32 *value;
+
+		if (global_dtb_type == DTB_TYPE_USER) {
+			/*
+			 * The SPI quad mode does not affect booting process
+			 * just skip it.
+			 */
+			return RETURN_DONE;
+		}
 
 		value = fdt_getprop(fdt, node, tx_name, NULL);
 		if (!value) {
@@ -640,6 +670,14 @@ int insert_inject_node(void *fdt, int node, char *name, char *value)
 	u32 phandle;
 	u32 rmem_offset;
 
+	if (global_dtb_type == DTB_TYPE_USER) {
+		/*
+		 * The inject node does not affect booting process,
+		 * just skip it when not in use with the built-in DTB.
+		 */
+		return RETURN_DONE;
+	}
+
 	reserved_off = fdt_path_offset(fdt, "/reserved-memory");
 	if (reserved_off > 0) {
 		inject_off = fdt_subnode_offset(fdt, reserved_off, node_name);
@@ -706,6 +744,14 @@ int dma_global_pool_fixup(void *fdt, int node, char *name, char *value)
 	const char *dma_default = "linux,dma-default";
 	u32 phandle;
 	u32 rmem_offset;
+
+	if (global_dtb_type == DTB_TYPE_USER) {
+		/*
+		 * The dma global pool node does not affect booting process,
+		 * just skip it when not in use with the built-in DTB.
+		 */
+		return RETURN_DONE;
+	}
 
 	reserved_off = fdt_path_offset(fdt, "/reserved-memory");
 	if (reserved_off > 0) {

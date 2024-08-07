@@ -22,8 +22,8 @@
 #endif
 #endif
 
-void swdtb_merger(void *source);
-void swdtb_merger_hook_fdtblob(void **fdt_blob);
+void swdtb_merger(void *source, int is_hwdtb);
+void swdtb_merger_hook_fdtblob(void **fdt_blob, int is_hwdtb);
 int swdtb_merger_show_console_record(void);
 
 #endif

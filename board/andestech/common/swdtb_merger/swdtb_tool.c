@@ -13,6 +13,7 @@
  * All global variables must be initialized before use.
  */
 enum dma_type global_dma_type;
+enum dtb_type global_dtb_type;
 
 void swdtb_global_initial(void)
 {
@@ -21,6 +22,7 @@ void swdtb_global_initial(void)
 	 * Please note the life of these variables.
 	 */
 	global_dma_type = DMA_TYPE_INIT;
+	global_dtb_type = DTB_TYPE_INIT;
 }
 
 bool fdt_data_is_one_string(const char *data, int len)
@@ -42,6 +44,12 @@ int compatible_change(void *fdt, int node, char *name, char *value,
 	if ((strcmp(name, prop_name) == 0) &&
 	    (strcmp(value, old_str) == 0)) {
 		dtb_info("RAW: %s: %s\n", (char *)name, (char *)value);
+
+		if (global_dtb_type == DTB_TYPE_USER) {
+			printf("Warning: The %s (%s) need changed!\n",
+			       prop_name, old_str);
+			return RETURN_DONE;
+		}
 
 		ret = fdt_setprop(fdt, node, name, new_str,
 				  strlen(new_str) + 1);
@@ -92,6 +100,12 @@ int dma_type_to_node(void *fdt, int node, char *name, const char *target_node)
 
 	show_rawdtb(target_1, target_node);
 	show_rawdtb(target_2, target_node);
+
+	if (global_dtb_type == DTB_TYPE_USER) {
+		dtb_info("The node %s may need to set %s/%s\n",
+			 target_node, target_1, target_2);
+		return RETURN_DONE;
+	}
 
 	/* find global dma type coherent / noncoherent type */
 	if (global_dma_type == DMA_TYPE_INIT) {

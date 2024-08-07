@@ -207,14 +207,28 @@ static int swdtb_find_node(void *fdt)
 /**
  * The main entry of swdtb merger
  * @fdt_blob:	The address for the fdt_blob
+ * @is_hwdtb:	True is using built-in DTB.
  */
-void swdtb_merger(void *fdt_blob)
+void swdtb_merger(void *fdt_blob, int is_hwdtb)
 {
 	/* Cosnsole record for printf message before the serial initial */
 	console_record_init();
 	console_record_reset_enable();
 
-	printf("Using swdtb merger\n");
+	/*
+	 * The SWDTB merger entry is before spl_clear_bss.
+	 * All global variables must be initialized before use.
+	 */
+	swdtb_global_initial();
+
+	printf("Using swdtb merger");
+	if (is_hwdtb) {
+		global_dtb_type = DTB_TYPE_HW_DTB;
+		printf(" for built-in DTB\n");
+	} else {
+		global_dtb_type = DTB_TYPE_USER;
+		printf("\n");
+	}
 
 	if (fdt_magic((void *)fdt_blob) != FDT_MAGIC) {
 		printf("FDT_MAGIC is not match\n");
@@ -224,25 +238,20 @@ void swdtb_merger(void *fdt_blob)
 	/* Increase fdt space */
 	fdt_increase_size(fdt_blob, 2048);
 
-	/*
-	 * The SWDTB merger entry is before spl_clear_bss.
-	 * All global variables must be initialized before use.
-	 */
-	swdtb_global_initial();
-
 	swdtb_find_node(fdt_blob);
 }
 
 /**
  * To hook the original fdt_blob, Use SWDTB_FDTBLOB instead.
  * @fdt_blob:	The pointer to the address of fdt_blob
+ * @is_hwdtb:	True is using built-in DTB.
  */
-void swdtb_merger_hook_fdtblob(void **fdt_blob)
+void swdtb_merger_hook_fdtblob(void **fdt_blob, int is_hwdtb)
 {
 #if CONFIG_IS_ENABLED(RISCV_MMODE)
 	memcpy((void *)SWDTB_FDTBLOB, *fdt_blob, fdt_totalsize(*fdt_blob));
 	*fdt_blob = map_sysmem(SWDTB_FDTBLOB, 0);
-	swdtb_merger((void *)SWDTB_FDTBLOB);
+	swdtb_merger((void *)SWDTB_FDTBLOB, is_hwdtb);
 #endif
 }
 

@@ -45,6 +45,14 @@ enum dma_type {
 	DMA_TYPE_NONCOHERENT = 2,
 };
 
+enum dtb_type {
+	DTB_TYPE_INIT = 0,
+	DTB_TYPE_USER = 1,
+	DTB_TYPE_HW_DTB = 2,
+};
+
+extern enum dtb_type global_dtb_type;
+
 void swdtb_global_initial(void);
 
 bool fdt_data_is_one_string(const char *data, int len);
