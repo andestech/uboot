@@ -61,6 +61,8 @@ int compatible_change(void *fdt, int node, char *name, char *value,
 		      char *old_str, char *new_str);
 
 int dma_type_to_node(void *fdt, int node, char *name, const char *target_node);
+int dma_type_fixup(void *fdt, int node, char *name,
+		   char *value, const char *target_node);
 
 void show_rawdtb(const char *prop_name, const char *node_name);
 

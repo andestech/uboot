@@ -194,3 +194,19 @@ int show_reserved_memory_node(const void *fdt, int node,
 	return RETURN_DONE;
 #endif
 }
+
+int dma_type_fixup(void *fdt, int node, char *name,
+		   char *value, const char *target_node)
+{
+	const char *full_name;
+	int length = strlen(target_node);
+	int ret;
+
+	full_name = fdt_get_name(fdt, node, NULL);
+	if (strncmp(full_name, target_node, length) == 0 &&
+	    full_name[length] == '@') {
+		ret = dma_type_to_node(fdt, node, name, target_node);
+		return ret;
+	}
+	return !(RETURN_DONE);
+}
