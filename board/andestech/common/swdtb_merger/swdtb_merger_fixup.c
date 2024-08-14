@@ -117,7 +117,6 @@ int plmt_fixup(void *fdt, int node, char *name, char *value)
  */
 int riscv_isa_fixup(void *fdt, int node, char *name, char *value)
 {
-#define ISA_SUBVERSION_LENGTH	3
 #if defined(CONFIG_ARCH_RV64I)
 	const char *rv_str = "rv64";
 #else
@@ -172,15 +171,11 @@ int riscv_isa_fixup(void *fdt, int node, char *name, char *value)
 
 			/*
 			 * Remove subversion phase
-			 * The subversion format is 0p0 1p0 2p0 ....
+			 * The subversion format is 0p0 1p0 2p0 or 0p7p2...
 			 */
-			if (isdigit(old_str[idx])) {
-				if (old_str[idx + 1] == 'p') {
-					if (isdigit(old_str[idx + 2])) {
-						idx += ISA_SUBVERSION_LENGTH;
-						continue;
-					}
-				}
+			if (isdigit(old_str[idx]) || (old_str[idx] == 'p')) {
+				idx += 1;
+				continue;
 			}
 
 			/*
