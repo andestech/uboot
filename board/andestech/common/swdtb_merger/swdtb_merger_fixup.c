@@ -107,11 +107,19 @@ int plmt_fixup(void *fdt, int node, char *name, char *value)
  *
  * example 1: in AX45MP 4C
  * "rv64i2p0m2p0a2p0f2p0d2p0c2p0xv5-1p1xdsp0p0" ==>
- * "rv64imafdc_xandes_xdsp_xandespmu"
+ * "rv64imafdc_xandes_xandesdsp_xandespmu"
  *
  * example 2: in AX27L2
  * "rv64i2p0m2p0a2p0f2p0d2p0c2p0xv5-1p1xdsp0p0" ==>
- * "rv64imafdc_xandes_xdsp_xandespmu"
+ * "rv64imafdc_xandes_xandesdsp_xandespmu"
+ *
+ * example 3: in AX45MPV
+ * "rv64i2p0m2p0a2p0f2p0d2p0c2p0v0p7p2xv5-1p1xdsp0p0" ==>
+ * "rv64imafdcv_xandes_xandesdsp_xandespmu"
+ *
+ * example 4: in AX45MPV (fixed ISA string)
+ * "rv64imafdcv_xandes_xandesdsp_xandespmu" ==>
+ * "rv64imafdcv_xandes_xandesdsp_xandespmu"
  *
  * @return 0 if ok, or FDT_ERR... if not.
  */
@@ -124,7 +132,7 @@ int riscv_isa_fixup(void *fdt, int node, char *name, char *value)
 #endif
 	const char *xv5_str = "xv5-";
 	const char *old_dsp = "xdsp";
-	const char *new_dsp = "_xdsp";
+	const char *new_dsp = "_xandesdsp";
 
 	const char *prop_name = "riscv,isa";
 	char *old_str = value;
@@ -138,6 +146,7 @@ int riscv_isa_fixup(void *fdt, int node, char *name, char *value)
 	 */
 	int new_dsp_idx = 0;
 	int old_xv5_idx = 0;
+	int in_subver_str = 0;
 
 	if (strcmp(name, prop_name) == 0) {
 		/* Must using calloc */
@@ -173,10 +182,18 @@ int riscv_isa_fixup(void *fdt, int node, char *name, char *value)
 			 * Remove subversion phase
 			 * The subversion format is 0p0 1p0 2p0 or 0p7p2...
 			 */
-			if (isdigit(old_str[idx]) || (old_str[idx] == 'p')) {
+			if (isdigit(old_str[idx])) {
+				idx += 1;
+				in_subver_str = 1;
+				continue;
+			}
+
+			if (in_subver_str && (old_str[idx] == 'p')) {
 				idx += 1;
 				continue;
 			}
+
+			in_subver_str = 0;
 
 			/*
 			 * Remove xv5-1p1, comparison to "xv5-" only
