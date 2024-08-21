@@ -19,7 +19,7 @@ config ENV_SIZE
 	default 0x2000 if ENV_IS_IN_SPI_FLASH
 
 config ENV_OFFSET
-	default 0x140000 if ENV_IS_IN_SPI_FLASH
+	default 0x1F0000 if ENV_IS_IN_SPI_FLASH
 
 config SPL_TEXT_BASE
 	default 0x800000
@@ -29,7 +29,7 @@ config SPL_OPENSBI_LOAD_ADDR
 
 config SYS_FDT_BASE
 	hex
-	default 0x800f0000 if OF_SEPARATE
+	default 0x801E0000 if OF_SEPARATE
 
 config BOARD_SPECIFIC_OPTIONS # dummy
 	def_bool y
