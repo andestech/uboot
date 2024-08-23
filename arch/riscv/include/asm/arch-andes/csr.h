@@ -34,4 +34,10 @@
 
 #define CCTL_L1D_WBINVAL_ALL 6
 
+#ifdef CONFIG_ANDES_HVM_CHECK
+/* Andes High-Bandwidth Vector Memory (HVM) */
+#define CSR_MHVM_CFG	0xfd0
+#define CSR_MHVMB	0xfd1
+#endif /* CONFIG_ANDES_HVM_CHECK */
+
 #endif /* _ASM_ANDES_CSR_H */

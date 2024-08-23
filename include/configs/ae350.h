@@ -35,6 +35,37 @@
  */
 #define CFG_SYS_NS16550_CLK		19660800
 
+#ifdef CONFIG_ANDES_HVM_CHECK
+/*
+ * Andes High-Bandwidth Vector Memory (HVM)
+ *
+ * HVM configuration register
+ *
+ * XLEN-1 -----25--24--23---21-20-----16-15----9---8---7--------0
+ * |      0     | SUBP |  0   |  BSEL   |   O  | BANK  |  SIZE  |
+ *  ------------------------------------------------------------
+ *
+ */
+#define ANDES_HVM_SIZE_BIT	0x000000ff
+#define ANDES_HVM_BANK_BIT	0x00000100
+#define ANDES_HVM_SUBP_BIT	0x01000000
+/*
+ * The 'mhvm_cfg' size field defines the HVM region's size,
+ * where a value of 0 indicates 0 KiB.
+ *
+ * Starting from a value of 12, each increment corresponds to
+ * (2 ^ (n - 12)) * 4 KiB, where n ranges from 12 to 32,
+ * leading to sizes from 4 KiB at n = 12 to 4 GiB at = is 32.
+ */
+#define andes_hvm_cfg_get_size(x) (2 << (((x) & ANDES_HVM_SIZE_BIT) - 1))
+#define andes_hvm_cfg_get_bank(x) ((1 + (((x) & ANDES_HVM_BANK_BIT) >> 8)))
+#define andes_hvm_cfg_get_subp(x) (((x) & ANDES_HVM_SUBP_BIT) >> 24)
+#else
+#define andes_hvm_cfg_get_size(x) 0
+#define andes_hvm_cfg_get_bank(x) 0
+#define andes_hvm_cfg_get_subp(x) 0
+#endif /* !CONFIG_ANDES_HVM_CHECK */
+
 /* Init Stack Pointer */
 
 /* support JEDEC */

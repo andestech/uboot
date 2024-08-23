@@ -41,4 +41,8 @@ config BOARD_SPECIFIC_OPTIONS # dummy
 	imply SPL_RAM_DEVICE
 	imply OF_HAS_PRIOR_STAGE
 
+config ANDES_HVM_CHECK
+	bool "Check the consistency between DTS and hardware of Andes High-bandwidth Vector Memory (HVM)"
+	default n
+
 endif

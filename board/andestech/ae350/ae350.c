@@ -29,6 +29,8 @@
 #include "../common/swdtb_merger/swdtb_merger.h"
 #endif
 
+#include <asm/arch-andes/csr.h>
+
 DECLARE_GLOBAL_DATA_PTR;
 
 #define IRQ_TARGET_NUM_REG(base)	((base) + 0x1100)
@@ -127,6 +129,72 @@ void *board_fdt_blob_setup(int *err)
 	return fdt_blob;
 }
 
+int hvm_check(void)
+{
+	int node = -1;
+	const char *compat = "andestech,hvm";
+	void *blob = (void *)gd->fdt_blob;
+	fdt_addr_t addr;
+	fdt_size_t size;
+	const fdt32_t *prop;
+	int len;
+	unsigned long mhvmb, mhvm_cfg, hvm_size, hvm_bank, hvm_subp;
+
+	if (!IS_ENABLED(CONFIG_ANDES_HVM_CHECK))
+		return 0;
+
+	mhvmb = csr_read(CSR_MHVMB);
+	mhvm_cfg = csr_read(CSR_MHVM_CFG);
+
+	node = fdt_node_offset_by_compatible(blob, -1, compat);
+	if (node < 0) {
+		printf("%s: DTS no andes_hvm device node\n", __func__);
+		return -FDT_ERR_NOTFOUND;
+	}
+
+	addr = fdtdec_get_addr_size_auto_noparent(blob, node,
+						  "reg", 0, &size, false);
+	if (addr == FDT_ADDR_T_NONE) {
+		printf("%s: andes_hvm no reg addr = 0x%lx\n",
+		       __func__, (unsigned long)addr);
+		return -EINVAL;
+	}
+
+	if (addr != mhvmb) {
+		printf("%s: reg addr 0x%lx and 0x%lx do not match.\n",
+		       __func__, (unsigned long)addr, mhvmb);
+		return -EINVAL;
+	}
+
+	hvm_size = andes_hvm_cfg_get_size(mhvm_cfg);
+	if (hvm_size != size) {
+		printf("%s: reg size 0x%lx and 0x%lx do not match.\n",
+		       __func__, (unsigned long)size, hvm_size);
+		return -EINVAL;
+	}
+
+	prop = fdt_getprop(blob, node, "no-map", 0);
+	if (prop < 0)
+		return -EINVAL;
+
+	hvm_bank = andes_hvm_cfg_get_bank(mhvm_cfg);
+	prop = fdt_getprop(blob, node, "andes,hvm_bank", &len);
+	if (fdt32_to_cpu(*prop) != hvm_bank) {
+		printf("%s: bank 0x%x and 0x%lx do not match.\n",
+		       __func__, fdt32_to_cpu(*prop), hvm_bank);
+		return -EINVAL;
+	}
+
+	hvm_subp = andes_hvm_cfg_get_subp(mhvm_cfg);
+	prop = fdt_getprop(blob, node, "andes,hvm_subp", &len);
+	if (fdt32_to_cpu(*prop) != hvm_subp) {
+		printf("%s: subp 0x%x and 0x%lx do not match.\n",
+		       __func__, fdt32_to_cpu(*prop), hvm_subp);
+		return -EINVAL;
+	}
+	return 0;
+}
+
 int spl_board_init_f(void)
 {
 	u32 board_hart_count = 0, dts_hart_count = 0;
@@ -163,6 +231,12 @@ int spl_board_init_f(void)
 		printf("DTS hart count: %d > board hart count: %d\n",
 		       dts_hart_count, board_hart_count);
 		return -EINVAL;
+	}
+
+	if (IS_ENABLED(CONFIG_ANDES_HVM_CHECK)) {
+		ret = hvm_check();
+		if (ret)
+			return ret;
 	}
 
 	return 0;
