@@ -53,6 +53,14 @@ enum dtb_type {
 
 extern enum dtb_type global_dtb_type;
 
+enum reserved_mem_type {
+	RESERVED_MEM_INIT = 0,
+	RESERVED_MEM_IN_DTB = 1,
+	RESERVED_MEM_EMPTY = 2,
+};
+
+extern enum reserved_mem_type global_reserved_type;
+
 void swdtb_global_initial(void);
 
 bool fdt_data_is_one_string(const char *data, int len);

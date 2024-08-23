@@ -161,14 +161,6 @@ int riscv_isa_fixup(void *fdt, int node, char *name, char *value)
 			old_xv5_idx = 1;
 		}
 
-		if (global_dtb_type == DTB_TYPE_USER) {
-			if (!new_dsp_idx || old_xv5_idx) {
-				printf("Warning: The %s (%s) needs to be changed\n",
-				       prop_name, old_str);
-			}
-			return RETURN_DONE;
-		}
-
 		while (idx < strlen(old_str)) {
 			if (!strncmp(&old_str[idx], rv_str, strlen(rv_str))) {
 				strncat(new_str, rv_str, strlen(rv_str));
@@ -360,12 +352,6 @@ int l2c_cache_line_fixup(void *fdt, int node, char *name, char *value)
 
 		value = fdt_getprop(fdt, node, target_name, NULL);
 		if (!value) {
-			if (global_dtb_type == DTB_TYPE_USER) {
-				dtb_info("Warning: The %s node need (%s)\n",
-					 target_node, target_name);
-				return RETURN_DONE;
-			}
-
 			show_rawdtb(target_name, target_node);
 
 			fdt_refer_node = fdt_path_offset(fdt, refer_node);
@@ -429,14 +415,6 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 
 	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
 		const u32 *value;
-
-		if (global_dtb_type == DTB_TYPE_USER) {
-			/*
-			 * The L2C interrupts does not affect booting process,
-			 * just skip it when not in use with the built-in DTB.
-			 */
-			return RETURN_DONE;
-		}
 
 		value = fdt_getprop(fdt, node, target, NULL);
 		if (value) {
@@ -530,14 +508,6 @@ int spi_quad_read_fixup(void *fdt, int node, char *name, char *value)
 	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
 		const u32 *value;
 
-		if (global_dtb_type == DTB_TYPE_USER) {
-			/*
-			 * The SPI quad mode does not affect booting process
-			 * just skip it.
-			 */
-			return RETURN_DONE;
-		}
-
 		value = fdt_getprop(fdt, node, tx_name, NULL);
 		if (!value) {
 			show_rawdtb(tx_name, target_node);
@@ -612,7 +582,8 @@ int dma_type_to_lcd_fixup(void *fdt, int node, char *name, char *value)
 /**
  * The insert_inject_node() function will add the injection node to
  * reserved-memory. If reserved-memory does not exist, this function
- * will create it as well.
+ * will create it as well. If the reserved-memory node exists before
+ * the CPU starts, the SWDTB merger will skip inserting the inject node.
  * reserved-memory {
  *     #address-cells = <0x02>;
  *     #size-cells = <0x02>;
@@ -642,22 +613,28 @@ int insert_inject_node(void *fdt, int node, char *name, char *value)
 	u32 phandle;
 	u32 rmem_offset;
 
-	if (global_dtb_type == DTB_TYPE_USER) {
-		/*
-		 * The inject node does not affect booting process,
-		 * just skip it when not in use with the built-in DTB.
-		 */
-		return RETURN_DONE;
-	}
-
 	reserved_off = fdt_path_offset(fdt, "/reserved-memory");
 	if (reserved_off > 0) {
+		if (global_reserved_type == RESERVED_MEM_INIT)
+			global_reserved_type = RESERVED_MEM_IN_DTB;
+
+		if (global_reserved_type == RESERVED_MEM_IN_DTB) {
+			printf("%sReserved-memory node exists in the DTB%s\n",
+			       KYEL, KNRM);
+			printf("%sSkip insertion of %s%s\n",
+			       KYEL, node_name, KNRM);
+			return RETURN_DONE;
+		}
+
 		inject_off = fdt_subnode_offset(fdt, reserved_off, node_name);
 		if (inject_off > 0) {
 			/* The target node andes_inject already exists */
 			return RETURN_DONE;
 		}
 	}
+
+	if (global_reserved_type == RESERVED_MEM_INIT)
+		global_reserved_type = RESERVED_MEM_EMPTY;
 
 	/* Inject the reserved-memory nodes into the DTS */
 	ret = fdtdec_add_reserved_memory(fdt, node_name, &inject_node,
@@ -684,6 +661,8 @@ int insert_inject_node(void *fdt, int node, char *name, char *value)
 /**
  * This fixup will add the injection node to reserved-memory.
  * If reserved-memory does not exist, this fixup will create it as well.
+ * If the reserved-memory node exists before the CPU starts, the SWDTB
+ * merger will skip inserting the dma_global_pool0 node.
  * reserved-memory {
  *     #address-cells = <0x02>;
  *      #size-cells = <0x02>;
@@ -717,22 +696,28 @@ int dma_global_pool_fixup(void *fdt, int node, char *name, char *value)
 	u32 phandle;
 	u32 rmem_offset;
 
-	if (global_dtb_type == DTB_TYPE_USER) {
-		/*
-		 * The dma global pool node does not affect booting process,
-		 * just skip it when not in use with the built-in DTB.
-		 */
-		return RETURN_DONE;
-	}
-
 	reserved_off = fdt_path_offset(fdt, "/reserved-memory");
 	if (reserved_off > 0) {
+		if (global_reserved_type == RESERVED_MEM_INIT)
+			global_reserved_type = RESERVED_MEM_IN_DTB;
+
+		if (global_reserved_type == RESERVED_MEM_IN_DTB) {
+			printf("%sReserved-memory node exists in the DTB%s\n",
+			       KYEL, KNRM);
+			printf("%sSkip insertion of %s%s\n",
+			       KYEL, node_name, KNRM);
+			return RETURN_DONE;
+		}
+
 		dma_off = fdt_subnode_offset(fdt, reserved_off, node_name);
 		if (dma_off > 0) {
 			/* The target node dma_global_pool0 already exists */
 			return RETURN_DONE;
 		}
 	}
+
+	if (global_reserved_type == RESERVED_MEM_INIT)
+		global_reserved_type = RESERVED_MEM_EMPTY;
 
 	/* Inject the reserved-memory nodes into the DTS */
 	ret = fdtdec_add_reserved_memory(fdt, node_name, &dma_pool,
