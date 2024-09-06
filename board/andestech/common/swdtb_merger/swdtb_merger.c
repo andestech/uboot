@@ -33,6 +33,8 @@ struct swdtb_table dtb_merge_table[] = {
 	 "change ax25 to ae350",	ae350_fixup},
 	{SWDTB_ENABLE,	COUNT_INFINITE,
 	 "isa string for Linux 6.6",	riscv_isa_fixup},
+	{SWDTB_ENABLE,	COUNT_INFINITE,
+	 "using andestech cpu intc",	cpu_intc_fixup},
 	{SWDTB_ENABLE,	1,
 	 "set l2c cache line",		l2c_cache_line_fixup},
 	{SWDTB_ENABLE,	1,

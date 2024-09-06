@@ -29,8 +29,10 @@ int plicsw_fixup(void *fdt, int node, char *name, char *value)
 {
 	char *old_str = "riscv,plic1";
 	char *new_str = "andestech,plicsw";
+	int type = COMPAT_TYPE_REPLACE;
 
-	return compatible_change(fdt, node, name, value, old_str, new_str);
+	return compatible_change(fdt, node, name, value,
+				 old_str, new_str, type);
 }
 
 /**
@@ -44,8 +46,10 @@ int using_generic_dma(void *fdt, int node, char *name, char *value)
 {
 	char *old_str = "andestech,atcdmac300g";
 	char *new_str = "andestech,atcdmac300";
+	int type = COMPAT_TYPE_REPLACE;
 
-	return compatible_change(fdt, node, name, value, old_str, new_str);
+	return compatible_change(fdt, node, name, value,
+				 old_str, new_str, type);
 }
 
 /**
@@ -59,8 +63,10 @@ int using_generic_sdc(void *fdt, int node, char *name, char *value)
 {
 	char *old_str = "andestech,atfsdc010g";
 	char *new_str = "andestech,atfsdc010";
+	int type = COMPAT_TYPE_REPLACE;
 
-	return compatible_change(fdt, node, name, value, old_str, new_str);
+	return compatible_change(fdt, node, name, value,
+				 old_str, new_str, type);
 }
 
 /**
@@ -78,8 +84,10 @@ int ae350_fixup(void *fdt, int node, char *name, char *value)
 	char *old_str = "andestech,a25";
 #endif
 	char *new_str = "andestech,ae350";
+	int type = COMPAT_TYPE_REPLACE;
 
-	return compatible_change(fdt, node, name, value, old_str, new_str);
+	return compatible_change(fdt, node, name, value,
+				 old_str, new_str, type);
 }
 
 /**
@@ -93,8 +101,10 @@ int plmt_fixup(void *fdt, int node, char *name, char *value)
 {
 	char *old_str = "riscv,plmt0";
 	char *new_str = "andestech,plmt0";
+	int type = COMPAT_TYPE_REPLACE;
 
-	return compatible_change(fdt, node, name, value, old_str, new_str);
+	return compatible_change(fdt, node, name, value,
+				 old_str, new_str, type);
 }
 
 /**
@@ -771,4 +781,14 @@ int andespmu_event_fixup(void *fdt, int node, char *name, char *value)
 	}
 
 	return !(RETURN_DONE);
+}
+
+int cpu_intc_fixup(void *fdt, int node, char *name, char *value)
+{
+	char *old_str = "riscv,cpu-intc";
+	char *new_str = "andestech,cpu-intc";
+	int type = COMPAT_TYPE_APPEND;
+
+	return compatible_change(fdt, node, name, value, 
+				 old_str, new_str, type);
 }

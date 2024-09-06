@@ -38,19 +38,26 @@ bool fdt_data_is_one_string(const char *data, int len)
  * @return 0 if ok, or FDT_ERR... if not.
  */
 int compatible_change(void *fdt, int node, char *name, char *value,
-		      char *old_str, char *new_str)
+		      char *old_str, char *new_str, int type)
 {
 	char *prop_name = "compatible";
 	int ret;
+	int (*comp_fixup)(void *fdt, int nodeoffset, const char *name,
+			  const void *val, int len);
+
+	if (type == COMPAT_TYPE_REPLACE)
+		comp_fixup = fdt_setprop;
+	else
+		comp_fixup = fdt_appendprop;
 
 	if ((strcmp(name, prop_name) == 0) &&
 	    (strcmp(value, old_str) == 0)) {
 		dtb_info("RAW: %s: %s\n", (char *)name, (char *)value);
 
-		ret = fdt_setprop(fdt, node, name, new_str,
-				  strlen(new_str) + 1);
+		ret = comp_fixup(fdt, node, name, new_str,
+				 strlen(new_str) + 1);
 		if (ret) {
-			dtb_error("Error on fdt_setprop: %s\n",
+			dtb_error("Error on comp_fixup: %s\n",
 				  fdt_strerror(ret));
 		}
 
@@ -139,14 +146,32 @@ void show_result(const void *fdt, int node, const char *prop_name, int type)
 {
 #ifdef ANDES_SWDTB_MERGER_CHECK
 	const char *data;
+	int count;
+	int idx;
 
 	data = (char *)fdt_getprop(fdt, node, prop_name, NULL);
 	if (!data)
 		dtb_error("Error on fdt_getprop\n");
 
 	if (type == RESULT_STRING) {
-		/* The data is of string type; just display it. */
-		printf("Result: %s: %s%s%s\n", prop_name, KYEL, data, KNRM);
+		/* The data is of string type; just display it. */		
+		count = fdt_stringlist_count(fdt, node, prop_name);
+
+		if (count == 1) {
+			printf("Result: %s: %s%s%s\n", prop_name,
+			       KYEL, data, KNRM);
+			return;
+		}
+
+		printf("Result: %s: ", prop_name);
+		for(idx = 0; idx < count; idx++) {
+			data = fdt_stringlist_get(fdt, node, prop_name,
+						  idx, NULL);
+			printf("%s%s%s", KYEL, data, KNRM);
+			if (idx != count - 1)
+				printf(", ");
+		}
+		printf("\n");
 	} else {
 		printf("Result: %s: %s%d%s\n",
 		       prop_name, KYEL, fdt32_to_cpu(*(u32 *)data), KNRM);

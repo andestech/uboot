@@ -65,8 +65,12 @@ void swdtb_global_initial(void);
 
 bool fdt_data_is_one_string(const char *data, int len);
 
+enum compat_type {
+	COMPAT_TYPE_REPLACE,
+	COMPAT_TYPE_APPEND,
+};
 int compatible_change(void *fdt, int node, char *name, char *value,
-		      char *old_str, char *new_str);
+		      char *old_str, char *new_str, int type);
 
 int dma_type_to_node(void *fdt, int node, char *name, const char *target_node);
 int dma_type_fixup(void *fdt, int node, char *name,

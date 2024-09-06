@@ -34,6 +34,7 @@ int using_generic_dma(void *fdt, int node, char *name, char *value);
 int using_generic_sdc(void *fdt, int node, char *name, char *value);
 int ae350_fixup(void *fdt, int node, char *name, char *value);
 int plmt_fixup(void *fdt, int node, char *name, char *value);
+int cpu_intc_fixup(void *fdt, int node, char *name, char *value);
 
 int riscv_isa_fixup(void *fdt, int node, char *name, char *value);
 int andespmu_node_fixup(void *fdt, int node, char *name, char *value);
