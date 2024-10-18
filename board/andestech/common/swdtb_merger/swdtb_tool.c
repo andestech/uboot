@@ -117,7 +117,7 @@ int dma_type_to_node(void *fdt, int node, char *name, const char *target_node)
 			dma_type_from_mmc_node(fdt);
 
 			if (global_dma_type == DMA_TYPE_INIT) {
-				global_dma_type = DMA_TYPE_COHERENT;
+				global_dma_type = DMA_TYPE_NONCOHERENT;
 				printf("Bitmap's DMA type is %s\n", target_2);
 			}
 		}
