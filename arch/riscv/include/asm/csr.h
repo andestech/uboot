@@ -97,6 +97,17 @@
 #define SIE_STIE		(_AC(0x1, UL) << IRQ_S_TIMER)
 #define SIE_SEIE		(_AC(0x1, UL) << IRQ_S_EXT)
 
+/* Bit field of mstateen0 & sstateen0 */
+#define SMSTATEEN0_C		BIT(0)
+#define SMSTATEEN0_FCSR		BIT(1)
+#define SMSTATEEN0_JVT		BIT(2)
+#define SMSTATEEN0_CONTEXT	BIT(57)
+#define SMSTATEEN0_IMSIC	BIT(58)
+#define SMSTATEEN0_AIA		BIT(59)
+#define SMSTATEEN0_CSRIND	BIT(60)
+#define SMSTATEEN0_ENVCFG	BIT(62)
+#define SMSTATEEN0_SE0		BIT(63)
+
 #define CSR_FCSR		0x003
 #define CSR_CYCLE		0xc00
 #define CSR_TIME		0xc01
@@ -105,6 +116,7 @@
 #define CSR_SIE			0x104
 #define CSR_STVEC		0x105
 #define CSR_SCOUNTEREN		0x106
+#define CSR_SSTATEEN0		0x10c
 #define CSR_SSCRATCH		0x140
 #define CSR_SEPC		0x141
 #define CSR_SCAUSE		0x142
@@ -119,6 +131,8 @@
 #define CSR_MISA		0x301
 #define CSR_MIE			0x304
 #define CSR_MTVEC		0x305
+#define CSR_MSTATEEN0		0x30c
+#define CSR_MSTATEEN0H		0x31c
 #ifdef CONFIG_RISCV_PRIV_1_9
 #define CSR_MUCOUNTEREN         0x320
 #define CSR_MSCOUNTEREN         0x321

@@ -37,13 +37,14 @@ void harts_early_init(void)
 {
 	/* Enable I/D-cache in SPL */
 	if (CONFIG_IS_ENABLED(RISCV_MMODE)) {
+		unsigned long long mstateen0 = 0, sstateen0 = 0;
 		unsigned long mcache_ctl_val = csr_read(CSR_MCACHE_CTL);
 		unsigned long mmisc_ctl_val = csr_read(CSR_MMISC_CTL);
 
 		mcache_ctl_val |= (MCACHE_CTL_CCTL_SUEN | \
-				MCACHE_CTL_IC_PREFETCH_EN | MCACHE_CTL_DC_PREFETCH_EN | \
-				MCACHE_CTL_DC_WAROUND_EN | MCACHE_CTL_L2C_WAROUND_EN | \
-				MCACHE_CTL_IC_ECCEN | MCACHE_CTL_DC_ECCEN | MCACHE_CTL_TLB_ECCEN);
+				   MCACHE_CTL_IC_PREFETCH_EN | MCACHE_CTL_DC_PREFETCH_EN | \
+				   MCACHE_CTL_DC_WAROUND_EN | MCACHE_CTL_L2C_WAROUND_EN | \
+				   MCACHE_CTL_IC_ECCEN | MCACHE_CTL_DC_ECCEN | MCACHE_CTL_TLB_ECCEN);
 
 		if (!CONFIG_IS_ENABLED(SYS_ICACHE_OFF))
 			mcache_ctl_val |= MCACHE_CTL_IC_EN;
@@ -67,5 +68,26 @@ void harts_early_init(void)
 		mmisc_ctl_val |= MMISC_CTL_NON_BLOCKING_EN;
 
 		csr_write(CSR_MMISC_CTL, mmisc_ctl_val);
+
+		/* FIXME: Should find a better way to judge */
+		if ((csr_read(CSR_MARCHID) & 0xff) == 0x66) {
+			mstateen0 = csr_read(CSR_MSTATEEN0);
+#if __riscv_xlen == 32
+			mstateen0 = ((unsigned long long)(csr_read(CSR_MSTATEEN0H)) << 32);
+#endif
+			sstateen0 = csr_read(CSR_SSTATEEN0);
+
+			mstateen0 |= (SMSTATEEN0_C | SMSTATEEN0_FCSR | SMSTATEEN0_CONTEXT | \
+				      SMSTATEEN0_IMSIC | SMSTATEEN0_AIA | SMSTATEEN0_CSRIND | \
+				      SMSTATEEN0_ENVCFG | SMSTATEEN0_SE0);
+
+			sstateen0 |= (SMSTATEEN0_C | SMSTATEEN0_FCSR);
+
+			csr_write(CSR_MSTATEEN0, mstateen0);
+#if __riscv_xlen == 32
+			csr_write(CSR_MSTATEEN0H, mstateen0 >> 32);
+#endif
+			csr_write(CSR_SSTATEEN0, sstateen0);
+		}
 	}
 }
