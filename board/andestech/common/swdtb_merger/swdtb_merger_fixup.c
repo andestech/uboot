@@ -172,7 +172,7 @@ int riscv_isa_fixup(void *fdt, int node, char *name, char *value)
 		}
 
 		while (idx < strlen(old_str)) {
-			if (!strncmp(&old_str[idx], rv_str, strlen(rv_str))) {
+			if (!strncasecmp(&old_str[idx], rv_str, strlen(rv_str))) {
 				strncat(new_str, rv_str, strlen(rv_str));
 
 				idx += strlen(rv_str);
