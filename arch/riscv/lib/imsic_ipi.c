@@ -16,9 +16,6 @@
 #include <regmap.h>
 #include <syscon.h>
 
-/* FIXME: Don't use hard-code address */
-#define IMSIC_M_INTR_FILE_BASE		0x24000000
-
 #define IMSIC_INTR_FILE(base, hart)	((ulong)(base) + (0x1000 * (hart)))
 
 #define IMSIC_IPI_ID			1
@@ -99,7 +96,18 @@ int riscv_init_ipi(void)
 
 int riscv_send_ipi(int hart)
 {
-	long *base = (long *)IMSIC_M_INTR_FILE_BASE;
+	static long *base = 0;
+
+	if (!base) {
+		/*
+		 * Get the base address of the first imsic node,
+		 * DTS provider should place the m-mode imsic node
+		 * before every other imsic nodes.
+		 */
+		base = syscon_get_first_range(RISCV_SYSCON_IMSIC);
+		if (IS_ERR(base))
+			return PTR_ERR(base);
+	}
 
 	writel(IMSIC_IPI_ID,
 	       (void __iomem *)IMSIC_INTR_FILE(base, hart));
