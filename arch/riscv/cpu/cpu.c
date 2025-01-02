@@ -154,9 +154,11 @@ int riscv_cpu_setup(void)
 	}
 
 #if CONFIG_IS_ENABLED(SMP)
-	ret = riscv_init_ipi();
-	if (ret)
-		return ret;
+	if (!CONFIG_IS_ENABLED(RISCV_IMSIC)) {
+		ret = riscv_init_ipi();
+		if (ret)
+			return ret;
+	}
 
 	/*
 	 * Clear all pending IPIs on secondary harts. We don't do anything on
