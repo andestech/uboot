@@ -310,7 +310,6 @@ endmenu
 config SPL_RISCV_ISA_SMAIA
 	bool "Smaia extension support advanced interrupt architecture"
 	depends on SPL_RISCV_MMODE
-	default y
 	help
 	  The Smaia extension encompasses all added CSRs and all modifications
 	  to interrupt response behavior that the AIA specifies for a hart, over
@@ -319,7 +318,6 @@ config SPL_RISCV_ISA_SMAIA
 config RISCV_ISA_SMAIA
 	bool "Smaia extension support advanced interrupt architecture"
 	depends on RISCV_MMODE
-	default y
 	help
 	  The Smaia extension encompasses all added CSRs and all modifications
 	  to interrupt response behavior that the AIA specifies for a hart, over
