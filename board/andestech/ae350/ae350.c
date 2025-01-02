@@ -195,25 +195,22 @@ int hvm_check(void)
 	return 0;
 }
 
-int spl_board_init_f(void)
+static int hart_count_mismatch(void)
 {
 	u32 board_hart_count = 0, dts_hart_count = 0;
-	u32 num_irq_target = 0;
+	u32 num_irq_target = -1;
 	struct udevice *dev = 0;
 	int ret = 0;
 
-#ifdef ANDES_SWDTB_MERGER
-	ret = swdtb_merger_show_console_record();
-	if (ret < 0)
-		return ret;
-#endif
-
+#ifdef CONFIG_ANDES_PLICSW
 	// 31---------------16-15--------------------- 0
 	// |   target count   | interrupt source count |
 	//  -------------------------------------------
-
 	num_irq_target = readl(IRQ_TARGET_NUM_REG(gd->arch.plicsw));
 	board_hart_count = num_irq_target >> 16;
+#endif
+	if (num_irq_target == -1)
+		return -ENODEV;
 
 	ret = uclass_find_first_device(UCLASS_CPU, &dev);
 	if (ret)
@@ -233,12 +230,6 @@ int spl_board_init_f(void)
 		return -EINVAL;
 	}
 
-	if (IS_ENABLED(CONFIG_ANDES_HVM_CHECK)) {
-		ret = hvm_check();
-		if (ret)
-			return ret;
-	}
-
 	return 0;
 }
 
@@ -250,6 +241,32 @@ void spl_board_init(void)
 		enable_caches();
 }
 #endif
+
+
+int spl_board_init_f(void)
+{
+	int ret = 0;
+
+#ifdef ANDES_SWDTB_MERGER
+	ret = swdtb_merger_show_console_record();
+	if (ret < 0)
+		return ret;
+#endif
+
+	if (IS_ENABLED(CONFIG_ANDES_PLICSW)) {
+		ret = hart_count_mismatch();
+		if (ret)
+			return ret;
+	}
+
+	if (IS_ENABLED(CONFIG_ANDES_HVM_CHECK)) {
+		ret = hvm_check();
+		if (ret)
+			return ret;
+	}
+
+	return 0;
+}
 
 int smc_init(void)
 {
