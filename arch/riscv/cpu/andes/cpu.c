@@ -10,6 +10,9 @@
 #include <asm/cache.h>
 #include <asm/csr.h>
 #include <asm/arch-andes/csr.h>
+#include <asm/smp.h>
+#include <log.h>
+#include <hang.h>
 
 /*
  * cleanup_before_linux() is called just before we call linux
@@ -88,6 +91,14 @@ void harts_early_init(void)
 			csr_write(CSR_MSTATEEN0H, mstateen0 >> 32);
 #endif
 			csr_write(CSR_SSTATEEN0, sstateen0);
+		}
+
+		if (CONFIG_IS_ENABLED(RISCV_IMSIC)) {
+			int ret = riscv_init_ipi();
+			if (ret) {
+				printf("Enable IMSIC IPI fail (error %d)\n", ret);
+				hang();
+			}
 		}
 	}
 }
