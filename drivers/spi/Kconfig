@@ -74,6 +74,13 @@ config ATCSPI200_SPI
 	  used to access the SPI flash on AE3XX and AE250 platforms embedding
 	  this Andestech IP core.
 
+config ATCSPI200_SPI_DATA_MERGE
+	bool "Enable ATCSPI200 data merge mode"
+	help
+	  This option enables data merge mode for the ATCSPI200 driver.
+	  When enabled, each write to the data register transmits four bytes,
+	  and each read retrieves four bytes as a single word.
+
 config ATH79_SPI
 	bool "Atheros SPI driver"
 	depends on ARCH_ATH79
