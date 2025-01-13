@@ -58,4 +58,5 @@ int andespmu_event_fixup(void *fdt, int node, char *name, char *value);
 int mmc_dma_rxtx_fixup(void *fdt, int node, char *name, char *value);
 int mmc_dma_dmas_fixup(void *fdt, int node, char *name, char *value);
 int dma_cells_fixup(void *fdt, int node, char *name, char *value);
+int uart_baudrate_fixup(void *fdt, int node, char *name, char *value);
 #endif

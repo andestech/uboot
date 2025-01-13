@@ -59,6 +59,8 @@ struct swdtb_table dtb_merge_table[] = {
 	 "add dmas",			mmc_dma_dmas_fixup},
 	{SWDTB_ENABLE,	1,
 	 "add dma cell",		dma_cells_fixup},
+	{SWDTB_ENABLE,	1,
+	 "fix uart baud rate",		uart_baudrate_fixup},
 };
 
 /*
