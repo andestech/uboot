@@ -89,4 +89,10 @@ void show_result_multi_num(const void *fdt, int node,
 
 int show_reserved_memory_node(const void *fdt, int node,
 			      const char *compatible);
+
+struct dmas {
+	fdt32_t phandle;
+	fdt32_t handshake_id;
+};
+int dma_set_dmas_array(void *fdt, int node, struct dmas *arr, int arr_sz);
 #endif
