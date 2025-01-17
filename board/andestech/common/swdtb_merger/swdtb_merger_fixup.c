@@ -963,18 +963,21 @@ int uart_baudrate_fixup(void *fdt, int node, char *name, char *value)
 			fdt, node_offset, uart_compatible)) >= 0) {
 		const u32 *current_speed;
 		int len;
+		int speed;
 
 		/* Check if `current-speed` already exists */
 		current_speed = fdt_getprop(fdt, node_offset,
 					    current_speed_name, &len);
 		if (current_speed) {
-			dtb_info("Node: %s, Current-speed: %d\n",
-				 fdt_get_name(fdt, node_offset, NULL),
-				 *current_speed);
+			speed = fdt32_to_cpu(*current_speed);
 
 			/* Skip if speed matches config */
-			if (*current_speed == config_baudrate)
+			if (speed == config_baudrate)
 				continue;
+
+			dtb_info("Node: %s, Current-speed: %d\n",
+				 fdt_get_name(fdt, node_offset, NULL),
+				 speed);
 
 			/* If it exists, update the value */
 			ret = fdt_setprop_u32(fdt, node_offset,
@@ -997,9 +1000,8 @@ int uart_baudrate_fixup(void *fdt, int node, char *name, char *value)
 					  fdt_strerror(ret));
 				return ret;
 			}
-			dtb_info("Node: %s, Current-speed: %d\n",
-				 fdt_get_name(fdt, node_offset, NULL),
-				 config_baudrate);
+			dtb_info("Node: %s, no current-speed\n",
+				 fdt_get_name(fdt, node_offset, NULL));
 		}
 
 		/* Debug output to show the result */
