@@ -106,8 +106,8 @@ struct nds_spi_subordinate {
 	volatile struct atcspi200_spi_regs *regs;
 	int		to;
 	unsigned int	freq;
-	ulong		spi_clock_source_f;
-	ulong		clock_limit_f;
+	unsigned int	spi_clock_source_f;
+	unsigned int	clock_limit_f;
 	unsigned int	mode;
 	u8		num_cs;
 	unsigned int	mtiming;
@@ -140,7 +140,8 @@ struct nds_spi_subordinate {
 
 static int __atcspi200_spi_set_speed(struct nds_spi_subordinate *ns)
 {
-	ulong spi_sclk_f;
+	u32 spi_sclk_f;
+	u32 actual_spi_sclk_f;
 	u32 tm;
 	u32 div;
 
@@ -158,9 +159,25 @@ static int __atcspi200_spi_set_speed(struct nds_spi_subordinate *ns)
 	if (spi_sclk_f >= ns->spi_clock_source_f) {
 		div = SCLK_DIV_BYPASS;
 	} else {
-		div = (ns->spi_clock_source_f / (spi_sclk_f * 2)) - 1;
+		/*
+		 * The divider value is determined as follows:
+		 * 1. If the divider can generate the exact target frequency,
+		 *    use that setting.
+		 * 2. If an exact match is not possible, select the closest
+		 *    available setting that is lower than the target frequency.
+		 */
+		div = (ns->spi_clock_source_f + (spi_sclk_f * 2 - 1)) /
+		      (spi_sclk_f * 2) - 1;
+
+		/* Check if the actual SPI clock is lower than the target */
+		actual_spi_sclk_f = ns->spi_clock_source_f / ((div + 1) * 2);
+		if (actual_spi_sclk_f < spi_sclk_f) {
+			pr_warn("SPI clock setting adjusted from %d to %d due to divider limitation",
+				spi_sclk_f, actual_spi_sclk_f);
+		}
+
 		if (div > SCLK_DIV_MAX) {
-			pr_err("Unsupported SPI clock %ld", spi_sclk_f);
+			pr_err("Unsupported SPI clock %d", spi_sclk_f);
 			return -EINVAL;
 		}
 	}
