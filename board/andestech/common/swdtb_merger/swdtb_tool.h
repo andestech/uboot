@@ -102,6 +102,6 @@ char *simple_itoa(ulong val);
 
 int count_serial_length(const char *serial_string);
 char *replace_serial_string(const char *origin_string, int replace_start,
-			    int replace_length, char *new_string,
+			    int replace_length, const char *new_string,
 			    int new_length);
 #endif
