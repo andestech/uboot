@@ -66,4 +66,6 @@ int spi_dma_dmas_fixup(void *fdt, int node, char *name, char *value);
 int dma_cells_fixup(void *fdt, int node, char *name, char *value);
 
 int uart_baudrate_fixup(void *fdt, int node, char *name, char *value);
+int bootargs_baudrate_fixup(void *fdt, int node, char *name, char *value);
+int stdout_baudrate_fixup(void *fdt, int node, char *name, char *value);
 #endif

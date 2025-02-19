@@ -95,4 +95,13 @@ struct dmas {
 	fdt32_t handshake_id;
 };
 int dma_set_dmas_array(void *fdt, int node, struct dmas *arr, int arr_sz);
+
+#if defined(CONFIG_SPL_BUILD) && CONFIG_IS_ENABLED(USE_TINY_PRINTF)
+char *simple_itoa(ulong val);
+#endif
+
+int count_serial_length(const char *serial_string);
+char *replace_serial_string(const char *origin_string, int replace_start,
+			    int replace_length, char *new_string,
+			    int new_length);
 #endif
