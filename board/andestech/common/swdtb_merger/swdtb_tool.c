@@ -294,16 +294,9 @@ int show_reserved_memory_node(const void *fdt, int node,
 int dma_type_fixup(void *fdt, int node, char *name,
 		   char *value, const char *target_node)
 {
-	const char *full_name;
-	int length = strlen(target_node);
-	int ret;
+	if (fdt_node_name_cmp(fdt, node, target_node))
+		return dma_type_to_node(fdt, node, name, target_node);
 
-	full_name = fdt_get_name(fdt, node, NULL);
-	if (strncmp(full_name, target_node, length) == 0 &&
-	    full_name[length] == '@') {
-		ret = dma_type_to_node(fdt, node, name, target_node);
-		return ret;
-	}
 	return !(RETURN_DONE);
 }
 
@@ -402,4 +395,19 @@ char *replace_serial_string(const char *origin_string, int replace_start,
 		strlen(origin_string) - replace_start - replace_length + 1);
 
 	return comb_string;
+}
+
+int fdt_node_name_cmp(const void *fdt, int node, const char *target_node)
+{
+	const char *full_name;
+	int length;
+
+	length = strlen(target_node);
+	full_name = fdt_get_name(fdt, node, NULL);
+
+	if (strncmp(full_name, target_node, length) == 0 &&
+	    (full_name[length] == '@' || full_name[length] == '\0'))
+		return 1;
+	else
+		return 0;
 }

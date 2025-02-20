@@ -351,13 +351,10 @@ int l2c_cache_line_fixup(void *fdt, int node, char *name, char *value)
 	int cpu_node;
 	const char *cpu_prop = "d-cache-line-size";
 	int fdt_refer_node;
-	const char *full_name;
 	const u32 *target_value;
 	int ret;
 
-	full_name = fdt_get_name(fdt, node, NULL);
-
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		const u32 *value;
 
 		value = fdt_getprop(fdt, node, target_name, NULL);
@@ -417,13 +414,10 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 	int irq_cells;
 
 	const fdt32_t *irq_prop;
-	const char *full_name;
 	u32 tmp[2];
 	int ret;
 
-	full_name = fdt_get_name(fdt, node, NULL);
-
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		const u32 *value;
 
 		value = fdt_getprop(fdt, node, target, NULL);
@@ -507,15 +501,12 @@ int spi_quad_read_fixup(void *fdt, int node, char *name, char *value)
 	const char *target_node = "flash";
 	const char *tx_name = "spi-tx-bus-width";
 	const char *rx_name = "spi-rx-bus-width";
-	const char *full_name;
 	const u32 tx_value = 4;
 	const u32 rx_value = 4;
 	int tx_ret;
 	int rx_ret;
 
-	full_name = fdt_get_name(fdt, node, NULL);
-
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		const u32 *value;
 
 		value = fdt_getprop(fdt, node, tx_name, NULL);
@@ -758,14 +749,12 @@ int andespmu_event_fixup(void *fdt, int node, char *name, char *value)
 {
 	const char *target_node = "pmu";
 	const char *cpu_prop = "model";
-	const char *full_name;
 	const char *cpu_mode;
 	const char *cpu_str;
 	unsigned long cpu;
 	int ret;
 
-	full_name = fdt_get_name(fdt, node, NULL);
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		cpu_mode = fdt_getprop(fdt, 0, cpu_prop, NULL);
 		if (!cpu_mode) {
 			dtb_error("Not found cpu model\n");
@@ -802,11 +791,9 @@ int mmc_dma_rxtx_fixup(void *fdt, int node, char *name, char *value)
 	const char *target_node = "mmc";
 	const char *dma_names = "dma-names";
 	const char *dma_rxtx = "rxtx";
-	const char *full_name;
 	int ret;
 
-	full_name = fdt_get_name(fdt, node, NULL);
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		const u32 *value;
 
 		value = fdt_getprop(fdt, node, dma_names, NULL);
@@ -839,14 +826,12 @@ int mmc_dma_rxtx_fixup(void *fdt, int node, char *name, char *value)
 int mmc_dma_dmas_fixup(void *fdt, int node, char *name, char *value)
 {
 	const char *target_node = "mmc";
-	const char *full_name;
 	struct dmas dmas_array[1];
 
 	/* The even indices of the array store the DMA's phandle. */
 	dmas_array[0].handshake_id = cpu_to_fdt32(DMA_HANDSHAKE_ID_MMC);
 
-	full_name = fdt_get_name(fdt, node, NULL);
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		return dma_set_dmas_array(fdt, node, dmas_array,
 					  ARRAY_SIZE(dmas_array));
 	}
@@ -864,11 +849,9 @@ int dma_cells_fixup(void *fdt, int node, char *name, char *value)
 	const char *target_node = "dma";
 	const char *dma_cells = "#dma-cells";
 	const u32 cells_value = 1;
-	const char *full_name;
 	int ret;
 
-	full_name = fdt_get_name(fdt, node, NULL);
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		const u32 *value;
 
 		value = fdt_getprop(fdt, node, dma_cells, NULL);
@@ -1135,11 +1118,9 @@ int spi_dma_rxtx_fixup(void *fdt, int node, char *name, char *value)
 	const char *dma_names = "dma-names";
 	const char *dma_spi_tx = "spi_tx";
 	const char *dma_spi_rx = "spi_rx";
-	const char *full_name;
 	int ret;
 
-	full_name = fdt_get_name(fdt, node, NULL);
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		const u32 *value;
 
 		value = fdt_getprop(fdt, node, dma_names, NULL);
@@ -1182,15 +1163,13 @@ int spi_dma_rxtx_fixup(void *fdt, int node, char *name, char *value)
 int spi_dma_dmas_fixup(void *fdt, int node, char *name, char *value)
 {
 	const char *target_node = "spi";
-	const char *full_name;
 	struct dmas dmas_array[2];
 
 	/* The even indices of the array store the DMA's phandle. */
 	dmas_array[0].handshake_id = cpu_to_fdt32(DMA_HANDSHAKE_ID_SPI_TX);
 	dmas_array[1].handshake_id = cpu_to_fdt32(DMA_HANDSHAKE_ID_SPI_RX);
 
-	full_name = fdt_get_name(fdt, node, NULL);
-	if (strncmp(full_name, target_node, strlen(target_node)) == 0) {
+	if (fdt_node_name_cmp(fdt, node, target_node)) {
 		return dma_set_dmas_array(fdt, node, dmas_array,
 					  ARRAY_SIZE(dmas_array));
 	}
