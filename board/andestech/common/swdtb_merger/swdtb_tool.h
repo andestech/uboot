@@ -106,4 +106,5 @@ char *replace_serial_string(const char *origin_string, int replace_start,
 			    int new_length);
 
 int fdt_node_name_cmp(const void *fdt, int node, const char *target_node);
+int find_interrupt_node(const void *fdt);
 #endif

@@ -407,7 +407,6 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 	u32 target_pin = 16;
 	u32 target_trig = IRQ_TYPE_LEVEL_HIGH;
 
-	const char *irq_compat = "riscv,plic0";
 	const char *irq_cell_str = "#interrupt-cells";
 	int irq_node;
 	int irq_phandle;
@@ -428,13 +427,9 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 
 		show_rawdtb(target, target_node);
 
-		/* Add interrupt-parent */
-		irq_node = fdt_node_offset_by_compatible(fdt, 0, irq_compat);
-		if (irq_node < 0) {
-			dtb_error("Error on fdt_node_offset_by_compatible: %s\n",
-				  fdt_strerror(irq_node));
-			return irq_node;
-		}
+		irq_node = find_interrupt_node(fdt);
+		if (!irq_node)
+			return !(RETURN_DONE);
 
 		irq_phandle = fdt_get_phandle(fdt, irq_node);
 		if (!irq_phandle) {
@@ -442,7 +437,7 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 				  fdt_strerror(irq_phandle));
 		}
 
-		/* Add interrupts */
+		/* For checking cell is 2 */
 		irq_prop = fdt_getprop(fdt, irq_node,
 				       irq_cell_str, NULL);
 
@@ -459,7 +454,7 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 			return -EINVAL;
 		}
 
-		/* For cell is 2 */
+		/* Add interrupt-parent */
 		ret = fdt_appendprop_u32(fdt, node,
 					 target_parent, irq_phandle);
 		if (ret < 0) {
@@ -470,7 +465,7 @@ int l2c_interrupt_fixup(void *fdt, int node, char *name, char *value)
 
 		tmp[0] = cpu_to_fdt32(target_pin);
 		tmp[1] = cpu_to_fdt32(target_trig);
-
+		/* Add interrupts */
 		ret = fdt_appendprop(fdt, node, target,
 				     tmp, sizeof(tmp));
 		if (ret) {

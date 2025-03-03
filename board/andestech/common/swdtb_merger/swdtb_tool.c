@@ -411,3 +411,29 @@ int fdt_node_name_cmp(const void *fdt, int node, const char *target_node)
 	else
 		return 0;
 }
+
+int find_interrupt_node(const void *fdt)
+{
+	const char *irq_compat = "riscv,plic0";
+	const char *aplic_compat = "riscv,aplic";
+	const char *m_children = "riscv,children";
+	int irq_node;
+	const fdt32_t *s_phandle;
+
+	/* Find the interrupt controller node using plic */
+	irq_node = fdt_node_offset_by_compatible(fdt, 0, irq_compat);
+	if (irq_node > 0)
+		return irq_node;
+
+	/* Find the interrupt controller node using aplic */
+	fdt_for_each_node_by_compatible(irq_node, fdt, -1, aplic_compat) {
+		/* If the node has "riscv,children", it's m-mode aplic */
+		s_phandle = fdt_getprop(fdt, irq_node, m_children, NULL);
+		if (s_phandle)
+			continue;
+		return irq_node;
+	}
+
+	dtb_error("Cannot find the interrupt\n");
+	return 0;
+}
