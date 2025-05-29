@@ -70,7 +70,8 @@ phys_addr_t noncached_alloc(size_t size, size_t align)
 
 void noncached_free(void)
 {
-	sbi_pma_free(noncached_start);
+	if (sbi_pma_probe())
+		sbi_pma_free(noncached_start);
 }
 
 #endif /* CONFIG_SYS_NONCACHED_MEMORY */
