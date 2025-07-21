@@ -26,7 +26,8 @@ int cleanup_before_linux(void)
 
 	cache_flush();
 
-	if (!CONFIG_IS_ENABLED(SYS_DCACHE_OFF))
+	/* Enable the cache for Linux when it is disabled in U-Boot */
+	if (CONFIG_IS_ENABLED(SYS_DCACHE_OFF))
 		dcache_enable();
 
 #ifdef CONFIG_SYS_NONCACHED_MEMORY
