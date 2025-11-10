@@ -29,9 +29,11 @@
 #include <pwrseq.h>
 #include <syscon.h>
 #include <linux/err.h>
+#include <linux/delay.h>
 
-#define CFG_CMD_TIMEOUT (CONFIG_SYS_HZ >> 2) /* 250 ms */
-#define CFG_RST_TIMEOUT CONFIG_SYS_HZ /* 1 sec reset timeout */
+#define CFG_CMD_TIMEOUT		250000		/* 250 ms */
+#define CFG_BUSY_TIMEOUT	5000000		/* 5 seconds*/
+#define CFG_RST_TIMEOUT		CONFIG_SYS_HZ	/* 1 second */
 
 #if CONFIG_IS_ENABLED(OF_PLATDATA)
 struct ftsdc010 {
@@ -61,15 +63,44 @@ struct ftsdc_priv {
 	u32 minmax[2];
 };
 
+static int ftsdc010_wait(struct ftsdc010_mmc __iomem *regs,
+			 uint32_t *status,
+			 uint32_t mask_wait,
+			 uint32_t mask_clear,
+			 uint32_t timeout_us)
+{
+	uint32_t status_reg;
+	uint32_t timeout_loop;
+	int ret = -ETIMEDOUT;
+
+	timeout_loop = (timeout_us + 9) / 10;
+	while (timeout_loop--) {
+		status_reg = readl(&regs->status);
+		if (!(status_reg & mask_wait)) {
+			udelay(10);
+			continue;
+		}
+		if (mask_clear)
+			writel(mask_clear, &regs->clr);
+		ret = 0;
+		break;
+	}
+	*status = status_reg;
+
+	return ret;
+}
+
 static inline int ftsdc010_send_cmd(struct mmc *mmc, struct mmc_cmd *mmc_cmd)
 {
 	struct ftsdc010_chip *chip = mmc->priv;
 	struct ftsdc010_mmc __iomem *regs = chip->regs;
 	int ret = -ETIMEDOUT;
-	uint32_t ts, st;
 	uint32_t cmd   = FTSDC010_CMD_IDX(mmc_cmd->cmdidx);
 	uint32_t arg   = mmc_cmd->cmdarg;
 	uint32_t flags = mmc_cmd->resp_type;
+	uint32_t flag_wait;
+	uint32_t flag_clear;
+	uint32_t status;
 
 	cmd |= FTSDC010_CMD_CMD_EN;
 
@@ -89,44 +120,42 @@ static inline int ftsdc010_send_cmd(struct mmc *mmc, struct mmc_cmd *mmc_cmd)
 	writel(arg, &regs->argu);
 	writel(cmd, &regs->cmd);
 
-	if (!(flags & (MMC_RSP_PRESENT | MMC_RSP_136))) {
-		for (ts = get_timer(0); get_timer(ts) < CFG_CMD_TIMEOUT; ) {
-			if (readl(&regs->status) & FTSDC010_STATUS_CMD_SEND) {
-				writel(FTSDC010_STATUS_CMD_SEND, &regs->clr);
-				ret = 0;
-				break;
-			}
-		}
-	} else {
-		st = 0;
-		for (ts = get_timer(0); get_timer(ts) < CFG_CMD_TIMEOUT; ) {
-			st = readl(&regs->status);
-			writel(st & FTSDC010_STATUS_RSP_MASK, &regs->clr);
-			if (st & FTSDC010_STATUS_RSP_MASK)
-				break;
-		}
-		if (st & FTSDC010_STATUS_RSP_CRC_OK) {
-			if (flags & MMC_RSP_136) {
-				mmc_cmd->response[0] = readl(&regs->rsp3);
-				mmc_cmd->response[1] = readl(&regs->rsp2);
-				mmc_cmd->response[2] = readl(&regs->rsp1);
-				mmc_cmd->response[3] = readl(&regs->rsp0);
-			} else {
-				mmc_cmd->response[0] = readl(&regs->rsp0);
-			}
-			ret = 0;
+	flag_wait = FTSDC010_STATUS_RSP_TIMEOUT |
+		    FTSDC010_STATUS_RSP_CRC_FAIL |
+		    FTSDC010_STATUS_RSP_CRC_OK |
+		    FTSDC010_STATUS_CMD_SEND;
+	flag_clear = FTSDC010_CLR_RSP_TIMEOUT |
+		     FTSDC010_CLR_RSP_CRC_FAIL |
+		     FTSDC010_CLR_RSP_CRC_OK |
+		     FTSDC010_CLR_CMD_SEND;
+	ret = ftsdc010_wait(regs,
+			    &status,
+			    flag_wait,
+			    flag_clear,
+			    CFG_CMD_TIMEOUT);
+	if (ret == -ETIMEDOUT) {
+		debug("ftsdc010: cmd%d timeout\n", mmc_cmd->cmdidx);
+		return ret;
+	}
+
+	if (status & FTSDC010_STATUS_RSP_CRC_FAIL) {
+		debug("ftsdc010: cmd%d CRC check failed\n", mmc_cmd->cmdidx);
+		return -EILSEQ;
+	}
+
+	if (status & FTSDC010_STATUS_RSP_CRC_OK) {
+		if (flags & MMC_RSP_136) {
+			mmc_cmd->response[0] = readl(&regs->rsp3);
+			mmc_cmd->response[1] = readl(&regs->rsp2);
+			mmc_cmd->response[2] = readl(&regs->rsp1);
+			mmc_cmd->response[3] = readl(&regs->rsp0);
 		} else {
-			debug("ftsdc010: rsp err (cmd=%d, st=0x%x)\n",
-				mmc_cmd->cmdidx, st);
+			mmc_cmd->response[0] = readl(&regs->rsp0);
 		}
 	}
 
-	if (ret) {
-		debug("ftsdc010: cmd timeout (op code=%d)\n",
-			mmc_cmd->cmdidx);
-	} else if (mmc_cmd->cmdidx == MMC_CMD_APP_CMD) {
+	if (mmc_cmd->cmdidx == MMC_CMD_APP_CMD)
 		chip->acmd = 1;
-	}
 
 	return ret;
 }
@@ -155,26 +184,6 @@ static void ftsdc010_clkset(struct mmc *mmc, uint32_t rate)
 	}
 }
 
-static int ftsdc010_wait(struct ftsdc010_mmc __iomem *regs, uint32_t mask)
-{
-	int ret = -ETIMEDOUT;
-	uint32_t st, timeout = 10000000;
-	while (timeout--) {
-		st = readl(&regs->status);
-		if (!(st & mask))
-			continue;
-		writel(st & mask, &regs->clr);
-		ret = 0;
-		break;
-	}
-
-	if (ret){
-		debug("ftsdc010: wait st(0x%x) timeout\n", mask);
-	}
-
-	return ret;
-}
-
 /*
  * u-boot mmc api
  */
@@ -182,13 +191,28 @@ static int ftsdc010_request(struct udevice *dev, struct mmc_cmd *cmd,
 	struct mmc_data *data)
 {
 	struct mmc *mmc = mmc_get_mmc_dev(dev);
-	int ret = -EOPNOTSUPP;
-	uint32_t len = 0;
 	struct ftsdc010_chip *chip = mmc->priv;
 	struct ftsdc010_mmc __iomem *regs = chip->regs;
+	uint32_t len = 0;
+	uint32_t status;
+	uint32_t flag_wait;
+	uint32_t flag_clear;
+	uint32_t timeout;
+	int ret = -EOPNOTSUPP;
 
 	if (data && (data->flags & MMC_DATA_WRITE) && chip->wprot) {
 		printf("ftsdc010: the card is write protected!\n");
+		return ret;
+	}
+
+	ret = ftsdc010_wait(regs,
+			    &status,
+			    FTSDC010_STATUS_DATA0_STATUS,
+			    0,
+			    CFG_BUSY_TIMEOUT);
+	if (ret) {
+		debug("ftsdc010: SD card remains busy 0x%x\n",
+		      status);
 		return ret;
 	}
 
@@ -198,10 +222,7 @@ static int ftsdc010_request(struct udevice *dev, struct mmc_cmd *cmd,
 		len = data->blocksize * data->blocks;
 
 		/* 1. data disable + fifo reset */
-		dcr = 0;
-#ifdef CONFIG_FTSDC010_SDIO
-		dcr |= FTSDC010_DCR_FIFO_RST;
-#endif
+		dcr = FTSDC010_DCR_FIFO_RST;
 		writel(dcr, &regs->dcr);
 
 		/* 2. clear status register */
@@ -230,37 +251,76 @@ static int ftsdc010_request(struct udevice *dev, struct mmc_cmd *cmd,
 	if (!data)
 		return ret;
 
+	flag_clear = FTSDC010_CLR_DATA_END |
+		     FTSDC010_CLR_DATA_CRC_OK |
+		     FTSDC010_CLR_DATA_CRC_FAIL |
+		     FTSDC010_CLR_DATA_TIMEOUT;
+	writel(flag_clear, &regs->clr);
+	timeout = chip->fifo * 1000;
 	if (data->flags & MMC_DATA_WRITE) {
 		const uint8_t *buf = (const uint8_t *)data->src;
 
+		flag_wait = FTSDC010_STATUS_FIFO_URUN;
 		while (len > 0) {
 			int wlen;
+			int i;
 
-			/* wait for tx ready */
-			ret = ftsdc010_wait(regs, FTSDC010_STATUS_FIFO_URUN);
-			if (ret)
-				break;
-
-			/* write bytes to ftsdc010 */
-			for (wlen = 0; wlen < len && wlen < chip->fifo; ) {
-				writel(*(uint32_t *)buf, &regs->dwr);
-				buf  += 4;
-				wlen += 4;
+			wlen = min_t(int, len, chip->fifo);
+			ret = ftsdc010_wait(regs,
+					    &status,
+					    FTSDC010_STATUS_DATA0_STATUS,
+					    0,
+					    CFG_BUSY_TIMEOUT);
+			if (ret) {
+				debug("ftsdc010: SD card remains busy 0x%x\n",
+				      status);
+				return ret;
 			}
 
+			/* Wait for tx ready */
+			ret = ftsdc010_wait(regs,
+					    &status,
+					    flag_wait,
+					    0,
+					    timeout);
+			if (ret)
+				goto timeout_fifo;
+
+			/* Write bytes to FIFO */
+			for (i = 0; i < wlen; i += 4) {
+				if (wlen - i < 4) {
+					uint32_t tmp = 0;
+					memcpy(&tmp, buf, wlen - i);
+					writel(tmp, &regs->dwr);
+					buf = buf + wlen - i;
+				} else {
+					writel(*(uint32_t *)buf, &regs->dwr);
+					buf += 4;
+				}
+			}
 			len -= wlen;
 		}
 
+		ftsdc010_wait(regs,
+			      &status,
+			      FTSDC010_STATUS_FIFO_URUN,
+			      0,
+			      timeout);
 	} else {
 		uint8_t *buf = (uint8_t *)data->dest;
 
+		flag_wait = FTSDC010_STATUS_FIFO_ORUN;
 		while (len > 0) {
 			int rlen;
 
 			/* wait for rx ready */
-			ret = ftsdc010_wait(regs, FTSDC010_STATUS_FIFO_ORUN);
+			ret = ftsdc010_wait(regs,
+					    &status,
+					    flag_wait,
+					    0,
+					    timeout);
 			if (ret)
-				break;
+				goto timeout_fifo;
 
 			/* fetch bytes from ftsdc010 */
 			for (rlen = 0; rlen < len && rlen < chip->fifo; ) {
@@ -271,13 +331,16 @@ static int ftsdc010_request(struct udevice *dev, struct mmc_cmd *cmd,
 
 			len -= rlen;
 		}
-
 	}
 
-	if (!ret) {
-		ret = ftsdc010_wait(regs,
-			FTSDC010_STATUS_DATA_END | FTSDC010_STATUS_DATA_CRC_OK);
-	}
+	flag_wait = FTSDC010_STATUS_DATA_END | FTSDC010_STATUS_DATA_CRC_OK;
+	flag_clear = FTSDC010_CLR_DATA_END | FTSDC010_CLR_DATA_CRC_OK;
+	ret = ftsdc010_wait(regs, &status, flag_wait, flag_clear, timeout);
+	return ret;
+
+timeout_fifo:
+	debug("ftsdc010: Timeout waiting for status 0x%x reg_status:0x%x\n",
+	      flag_wait, status);
 
 	return ret;
 }
